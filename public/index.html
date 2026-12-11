@@ -177,7 +177,8 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.06; controls.minDistance = 8; controls.maxDistance = 2600;
 controls.zoomToCursor = true; controls.screenSpacePanning = true; controls.panSpeed = 1.2;
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-const composer = new EffectComposer(renderer);
+// 带 4 倍多重采样的渲染目标：线条和弧线边缘不再有锯齿
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth*DPR, innerHeight*DPR, { samples: 4, type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth/2, innerHeight/2), 0.85, 0.45, 0.4);
 composer.addPass(bloom); composer.addPass(new OutputPass());
@@ -504,7 +505,7 @@ $('t-links').textContent = edgesStatic.length.toLocaleString();
 $('t-mem').textContent = memList.length;
 
 // ================= 实时调用线 =================
-const MAXL = 30000;
+const MAXL = 90000;
 const lPos = new Float32Array(MAXL*6), lCol = new Float32Array(MAXL*6);
 const lGeo = new THREE.BufferGeometry();
 lGeo.setAttribute('position', new THREE.BufferAttribute(lPos,3).setUsage(THREE.DynamicDrawUsage));
@@ -1013,7 +1014,7 @@ function frame() {
     flashAttr.needsUpdate = true;
     if (R0 > S.maxD + 20) scans.splice(si, 1);
   }
-  for (let i = 0; i < live.length && w < MAXL - 24; i++) {
+  for (let i = 0; i < live.length && w < MAXL - 60; i++) {
     const L = live[i];
     const age = now - L.born;
     if (age < 0) continue;
@@ -1028,7 +1029,8 @@ function frame() {
     const ease = 1 - Math.pow(1 - grow, 3);
     const len = A.distanceTo(B);
     CTRL.copy(A).add(B).multiplyScalar(0.5); CTRL.y += len * (L.trail ? 0.12 : 0.28);
-    const segs = L.back ? 16 : (L.keep || L.trail || age > 3) ? 6 : 22;
+    // 按弧长分段：每段约 8 个单位，弧线始终是圆的，不会出现折角
+    const segs = Math.max(L.back ? 24 : 18, Math.min(56, Math.round(len / 8)));
     const fresh = !L.keep && !L.trail && age < 3;
     if (L.back) CTRL.y -= len * 0.12;
     for (let k = 0; k < segs; k++) {
