@@ -81,7 +81,11 @@
   #hubp .it small { display:block; color:#7a8291; font-size:10px; font-family:Menlo,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #hubp .it.w { color:#ffb38a; }
   #hubp pre { margin:4px 12px 8px; padding:8px; white-space:pre-wrap; word-break:break-word; font-size:11px; line-height:1.6; color:#aab3c2; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); max-height:260px; overflow:auto; font-family:"PingFang SC",sans-serif; }
-  #hubp .empty { padding:4px 12px; color:#5d6473; font-size:11px; }
+  #hubp .empty { padding:4px 12px; color:#7a8291; font-size:11px; line-height:1.6; }
+  #hubp .sec .sd { letter-spacing:0; margin-top:3px; color:#6d7585; font-size:10px; }
+  #tip { position:fixed; left:50%; top:46px; transform:translateX(-50%); padding:9px 16px; font-size:13px; color:#dfe5ee; background:rgba(0,0,0,.7); border:1px solid rgba(255,255,255,.25); z-index:6; transition:opacity .8s; white-space:nowrap; cursor:pointer; }
+  #tip b { color:#fff; }
+  .hub, .sess { cursor:pointer; }
   #banner { position:fixed; left:50%; bottom:64px; transform:translateX(-50%); text-align:center; pointer-events:none; opacity:0; transition:opacity .35s; }
   #banner .who { font-size:12px; color:#9aa3b3; letter-spacing:.2em; }
   #banner .what { margin-top:6px; font-size:22px; color:#fff; letter-spacing:.06em; text-shadow:0 0 18px rgba(180,210,255,.6), 0 0 4px #000; }
@@ -199,7 +203,10 @@ const I18N = {
     notInApp:'这个对话不在 App 列表里，不能从这里发', readonly:'只读：这里看对话记录。要说话请点上面「在 App 里打开」。',
     st:{ delivered:'已送达，它在处理', queued:'已送达，排在它手上的活后面', failed:'没送到，请点「在 App 里打开」自己发', waiting:'等待转发' },
     wasteHead:(m, n) => `冗杂 ${m} / ${n} 步　这些地方在原地打转：`,
-    hubMem:'记忆', hubExp:'沉淀的经验', hubHist:'最近在这里干的活', none:'暂时没有', memLoading:'读取中…' },
+    hubMem:'记忆', hubExp:'沉淀的经验', hubHist:'最近在这里干的活', none:'暂时没有', memLoading:'读取中…',
+    hubMemD:'Claude 记住的规矩、偏好和教训，点一条看全文', hubExpD:'项目里写下来的文档和复盘（README、CLAUDE.md、docs、notes 等）', hubHistD:'各个对话刚在这里做过的操作，橙色是原地打转',
+    memEmpty:'还没有记忆。跟 Claude 说“记住……”，它就会存进 ~/.claude/projects/…/memory/，这里会亮起来。', expEmpty:'还没有沉淀的文档。写个 README、CLAUDE.md 或 docs/ 下的笔记就会出现在这里。',
+    tip:'点<b>星团</b> → 看这个项目的记忆和沉淀的经验　　点<b>对话</b> → 看它每一步在干什么、哪里在原地打转' },
   en: { title:'Claude Code Starmap', calls:'calls today', live:'LIVE · LOCAL · READ-ONLY', working:'working',
     hint:'drag = orbit   right-drag = pan   wheel = fly in   WASD / QE = move (Shift = fast)   click a cluster = its memory & lessons   double-click = auto camera',
     memory:'memory', other:'other', sub:'subagent', you:'you', replay:'replay · ', spawn:'spawned subagent: ', searchIn:t => `  → searching in “${t}”`,
@@ -208,7 +215,10 @@ const I18N = {
     notInApp:'This session is not in the desktop app list', readonly:'Read-only transcript. Use “Open in app” to talk to it.',
     st:{ delivered:'delivered', queued:'queued behind current work', failed:'not delivered', waiting:'waiting for relay' },
     wasteHead:(m, n) => `${m} of ${n} steps went in circles:`,
-    hubMem:'memory', hubExp:'lessons & docs', hubHist:'recent work here', none:'nothing yet', memLoading:'loading…' },
+    hubMem:'memory', hubExp:'lessons & docs', hubHist:'recent work here', none:'nothing yet', memLoading:'loading…',
+    hubMemD:'Rules, preferences and lessons Claude remembers. Click one to read it.', hubExpD:'Docs and write-ups in this project (README, CLAUDE.md, docs, notes…)', hubHistD:'What sessions just did here. Orange = going in circles.',
+    memEmpty:'No memory yet. Tell Claude “remember …” and it saves to ~/.claude/projects/…/memory/, which lights up here.', expEmpty:'No docs yet. A README, CLAUDE.md or notes in docs/ will show up here.',
+    tip:'Click a <b>cluster</b> → its memory & lessons　　Click a <b>session</b> → every step it takes, and where it goes in circles' },
 };
 const T = I18N[LANG];
 const U = LANG === 'zh' ? { s:' 秒', m:' 分' } : { s:'s', m:'m' };
@@ -220,6 +230,9 @@ const WASTE = { zh: { reread:'重复读', rerun:'重复跑', research:'重复搜
 function norm(ev) { if (ev && !ev.verb && ev.vk) ev.verb = ev.vk === 'user' ? (META.userName ? META.userName + (LANG === 'zh' ? '说' : '') : T.you) : (VERB[ev.vk] || ev.vk); return ev; }
 const TITLE = META.title || T.title;
 document.title = TITLE; $('brand').textContent = TITLE;
+{ const tp = document.createElement('div'); tp.id = 'tip'; tp.className = 'zh'; tp.innerHTML = T.tip; document.body.appendChild(tp);
+  const hide = () => { tp.style.opacity = 0; setTimeout(() => tp.remove(), 900); try { localStorage.setItem('starmap-tip', '1'); } catch {} };
+  tp.onclick = hide; setTimeout(hide, localStorage.getItem('starmap-tip') ? 6000 : 15000); }
 $('l-calls').textContent = T.calls; $('l-live').textContent = T.live; $('l-working').textContent = T.working; $('l-hint').textContent = T.hint;
 
 // ================= 数据 =================
@@ -837,11 +850,11 @@ function openHub(t) {
   const mems = memList.filter(m => t === 'memory' || m.topic === t).slice(0, 60);
   const exp = docList.filter(d => (d.t || 'other') === t && d.x).slice(0, 40);
   const hist = (topicHist[t] || []).slice(-30).reverse();
-  const sec = (name, n) => `<div class="sec">${esc(name)}<b>${n}</b></div>`;
+  const sec = (name, n, d) => `<div class="sec">${esc(name)}<b>${n}</b><div class="sd">${esc(d)}</div></div>`;
   hubBd.innerHTML =
-    sec(T.hubMem, mems.length) + (mems.length ? mems.map(m => `<div class="it" data-m="${esc(m.id)}">${esc(m.desc || m.id)}<small>${esc(m.id)}</small></div>`).join('') : `<div class="empty">${T.none}</div>`) +
-    sec(T.hubExp, exp.length) + (exp.length ? exp.map(d => `<div class="it" data-d="${esc(d.p)}">${esc(d.p.split('/').pop())}<small>${esc(d.p.split('/').slice(0, -1).join('/'))}</small></div>`).join('') : `<div class="empty">${T.none}</div>`) +
-    sec(T.hubHist, hist.length) + (hist.length ? hist.map(h => `<div class="it${h.wk ? ' w' : ''}">${esc(h.verb)} ${esc(h.target)}${h.wk ? ' · ' + esc(WASTE[h.wk]) : ''}<small>${new Date(h.ts || Date.now()).toTimeString().slice(0, 5)} · ${esc(h.who)}</small></div>`).join('') : `<div class="empty">${T.none}</div>`);
+    sec(T.hubMem, mems.length, T.hubMemD) + (mems.length ? mems.map(m => `<div class="it" data-m="${esc(m.id)}">${esc(m.desc || m.id)}<small>${esc(m.id)}</small></div>`).join('') : `<div class="empty">${T.memEmpty}</div>`) +
+    sec(T.hubExp, exp.length, T.hubExpD) + (exp.length ? exp.map(d => `<div class="it" data-d="${esc(d.p)}">${esc(d.p.split('/').pop())}<small>${esc(d.p.split('/').slice(0, -1).join('/'))}</small></div>`).join('') : `<div class="empty">${T.expEmpty}</div>`) +
+    sec(T.hubHist, hist.length, T.hubHistD) + (hist.length ? hist.map(h => `<div class="it${h.wk ? ' w' : ''}">${esc(h.verb)} ${esc(h.target)}${h.wk ? ' · ' + esc(WASTE[h.wk]) : ''}<small>${new Date(h.ts || Date.now()).toTimeString().slice(0, 5)} · ${esc(h.who)}</small></div>`).join('') : `<div class="empty">${T.none}</div>`);
   hubEl.classList.add('open');
 }
 hubBd.addEventListener('click', async e => {
