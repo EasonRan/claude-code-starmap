@@ -115,7 +115,7 @@ function describe(name, input, sessTopic) {
     (input.url && (() => { try { return new URL(input.url).host; } catch { return input.url; } })()) ||
     input.skill || input.command || input.prompt || input.title || '';
   const topicText = [fp, input.command, input.pattern, input.path, input.description, input.prompt].filter(Boolean).join(' ');
-  const mem = /\/memory\/[^/]+\.md$/.test(fp || '') ? path.basename(fp, '.md') : null;
+  const mem = fp && memByPath.has(fp) ? memByPath.get(fp) : /\/memory\/[^/]+\.md$/.test(fp || '') ? path.basename(fp, '.md') : null;
   return { vk: verbOf(name), target: short(target, 46), topic: mem ? 'memory' : topicOf(topicText, sessTopic), path: fp ? keyOf(fp) : null, isMemory: mem, fp };
 }
 
@@ -357,31 +357,58 @@ function scan() {
   }
 }
 
-// ---------- memory stars: <project>/memory/*.md (Claude Code auto-memory) ----------
-function memDirs() { return workspaces.map(w => ({ dir: path.join(w.dir, 'memory'), ws: w })); }
-function memories() {
-  const out = [];
-  for (const { dir, ws } of memDirs()) {
-    let names = [];
+// ---------- memory stars ----------
+// Sources, all read-only:
+//  1. Claude Code auto-memory: ~/.claude/projects/<project>/memory/*.md
+//  2. CLAUDE.md instructions: ~/.claude/CLAUDE.md and <workspace>/CLAUDE.md
+//  3. any extra folders of .md notes you list in config.memoryDirs (e.g. an Obsidian vault)
+let memIndex = new Map();   // id -> { file, ws }
+let memByPath = new Map();  // abs path -> id
+function slug(s) { return String(s).replace(/[^\w.\-\u4e00-\u9fff]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'x'; }
+function memSources() {
+  const src = [];
+  for (const w of workspaces) {
+    let names = []; const dir = path.join(w.dir, 'memory');
     try { names = fs.readdirSync(dir).filter(n => n.endsWith('.md') && n !== 'MEMORY.md'); } catch {}
-    for (const n of names) {
-      try {
-        const full = fs.readFileSync(path.join(dir, n), 'utf8');
-        const t = full.slice(0, 1500);
-        const desc = (t.match(/^description:\s*(.*)$/m) || [])[1] || (t.replace(/^---[\s\S]*?---/, '').trim().split('\n')[0] || '');
-        const type = (t.match(/^\s*type:\s*(\w+)/m) || [])[1] || 'note';
-        const links = [...new Set([...full.matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1].trim()))];
-        const tp = CUSTOM ? topicOf(n + ' ' + desc + ' ' + full.slice(0, 600)) : ws.id;
-        out.push({ id: n.replace('.md', ''), desc: short(desc, 60), type, topic: tp === 'memory' ? null : tp, links });
-      } catch {}
-    }
+    for (const n of names) src.push({ id: n.replace(/\.md$/, ''), file: path.join(dir, n), ws: w, kind: 'memory' });
+    const cm = path.join(w.cwd, 'CLAUDE.md');
+    if (fs.existsSync(cm)) src.push({ id: 'CLAUDE.md-' + slug(w.name), file: cm, ws: w, kind: 'claude-md', label: 'CLAUDE.md · ' + w.name });
   }
+  const g = path.join(HOME, '.claude', 'CLAUDE.md');
+  if (fs.existsSync(g)) src.push({ id: 'CLAUDE.md-global', file: g, ws: null, kind: 'claude-md', label: 'CLAUDE.md · global' });
+  for (const d of CFG.memoryDirs || []) {
+    const dir = typeof d === 'string' ? d.replace(/^~(?=\/|$)/, HOME) : String(d.path || '').replace(/^~(?=\/|$)/, HOME);
+    const walk = (p, depth) => { let ents = []; try { ents = fs.readdirSync(p, { withFileTypes: true }); } catch { return; }
+      for (const e of ents) { if (e.name.startsWith('.') || src.length > 3000) continue; const f = path.join(p, e.name);
+        if (e.isDirectory() && depth < 3) walk(f, depth + 1); else if (e.name.endsWith('.md')) src.push({ id: e.name.replace(/\.md$/, ''), file: f, ws: null, kind: 'note' }); } };
+    walk(dir, 0);
+  }
+  const seen = new Set();
+  return src.filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; });
+}
+function memories() {
+  const out = []; const idx = new Map(), byPath = new Map();
+  for (const m of memSources()) {
+    try {
+      const full = fs.readFileSync(m.file, 'utf8');
+      const t = full.slice(0, 1500);
+      const body = t.replace(/^---[\s\S]*?---/, '').trim();
+      const first = (body.split('\n').find(l => l.trim()) || '').replace(/^#+\s*/, '');
+      const desc = m.label || (t.match(/^description:\s*(.*)$/m) || [])[1] || first || m.id;
+      const type = m.kind === 'memory' ? ((t.match(/^\s*type:\s*(\w+)/m) || [])[1] || 'memory') : m.kind;
+      const links = [...new Set([...full.matchAll(/\[\[([^\]|#]+)/g)].map(x => x[1].trim()))];
+      const tp = CUSTOM ? topicOf(m.id + ' ' + desc + ' ' + full.slice(0, 600)) : (m.ws ? m.ws.id : null);
+      out.push({ id: m.id, desc: short(desc, 60), type, topic: tp === 'memory' ? null : tp, links });
+      idx.set(m.id, m); byPath.set(m.file, m.id);
+    } catch {}
+  }
+  memIndex = idx; memByPath = byPath;
   return out;
 }
+memories(); setInterval(memories, 60000);
 function memBody(id) {
-  if (!/^[\w.\-一-鿿]+$/.test(id)) return null;
-  for (const { dir } of memDirs()) { try { return fs.readFileSync(path.join(dir, id + '.md'), 'utf8').slice(0, 8000); } catch {} }
-  return null;
+  const m = memIndex.get(id); if (!m) return null;
+  try { return fs.readFileSync(m.file, 'utf8').slice(0, 8000); } catch { return null; }
 }
 
 // ---------- workspace files (names only, never contents) ----------

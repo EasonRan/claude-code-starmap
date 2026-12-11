@@ -53,7 +53,7 @@ Requirements: Node 18+, and a WebGL-capable browser (Chrome / Edge / Safari / Fi
 | **Orange** beads / arcs **橙色**珠子和光弧 | Wasted steps (see below) 冗杂的步骤（见下） |
 | Red beads 红色珠子 | Tool errors 工具报错 |
 | Clusters 星团 | Your workspaces (each folder you run Claude in) 你的工作区（每个跑过 Claude 的文件夹） |
-| Central spiral 中心旋臂 | Memory (`~/.claude/projects/*/memory/*.md`) 记忆 |
+| Central spiral 中心旋臂 | Your memory (see below) 你的记忆（见下） |
 | Bottom-left panel 左下角面板 | Step-by-step log of the session in focus, with a 10-minute activity bar 当前对话一步步在干什么，上面是最近 10 分钟的节奏柱 |
 
 **Click a cluster** to see its memory, lessons and docs, and recent work. Click a memory to read it, and the light follows its `[[links]]`.
@@ -61,6 +61,23 @@ Requirements: Node 18+, and a WebGL-capable browser (Chrome / Edge / Safari / Fi
 
 **点星团**能看到这个项目的记忆、沉淀的经验和最近的活。点一条记忆可以展开内容，光会顺着它的 `[[链接]]` 流过去。
 **点对话**（左边列表或画面里都行）能看到最近的聊天记录，顶上会列出它在哪些地方原地打转。
+
+## Your memory · 连上你自己的记忆
+
+It reads your own memory automatically, with no setup:
+不用设置，装好就会自动读你自己的记忆：
+
+- Claude Code auto-memory · Claude Code 自动记下的记忆：`~/.claude/projects/*/memory/*.md`
+- Your instructions · 你写给 Claude 的规矩：`~/.claude/CLAUDE.md` and each project's `CLAUDE.md`
+- Optional · 可选：any folder of Markdown notes, such as an Obsidian vault, via `memoryDirs` in the config.
+  任何一个放 Markdown 笔记的文件夹，比如 Obsidian 笔记库，在配置里写进 `memoryDirs` 就行。
+
+`[[wiki links]]` between notes become lines in the galaxy. When Claude reads one, light flows along its links.
+笔记之间的 `[[双链]]` 会画成星系里的连线。Claude 读到哪一条，光就顺着它的链接流过去。
+
+```json
+{ "memoryDirs": ["~/Documents/MyVault"] }
+```
 
 ## Waste detector · 冗杂检测
 
@@ -105,6 +122,7 @@ With no config, each workspace becomes one cluster. To split one big workspace i
 | `activeHours` | 2 | how far back to load sessions |
 | `maxWorkspaces` | 10 | most recently active workspaces |
 | `maxFilesPerWorkspace` | 2500 | file stars per cluster |
+| `memoryDirs` | none | extra folders of `.md` notes to show as memory (e.g. an Obsidian vault) |
 | `experienceRegex` | docs / notes / README / CLAUDE.md … | what counts as “lessons” in the cluster panel |
 
 ## Controls · 操作
