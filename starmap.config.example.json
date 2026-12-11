@@ -1,0 +1,18 @@
+{
+  "title": "My agent starmap",
+  "lang": "en",
+  "port": 4321,
+  "activeHours": 2,
+  "maxWorkspaces": 10,
+  "maxFilesPerWorkspace": 2500,
+  "projects": [],
+  "topics": [
+    ["frontend", "Frontend", "web/|\\.tsx?$"],
+    ["backend", "Backend", "api/|server/"],
+    ["docs", "Docs", "docs/|README"]
+  ],
+  "docRoots": [],
+  "skipDirs": ["fixtures"],
+  "folderNames": { "web": "Web app" },
+  "experienceRegex": "(^|/)(docs|notes|lessons)(/|$)|README|CLAUDE\\.md"
+}

@@ -1,0 +1,5 @@
+node_modules/
+starmap.config.json
+inbox.jsonl
+sent.jsonl
+.DS_Store

@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Claude Code Starmap</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fg:#e6ecf5; --dim:#7a8291; --dimmer:#4a505c; --line:rgba(220,230,245,.14); --glass:rgba(4,5,8,.6); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:100%; height:100%; background:#000; overflow:hidden; color:var(--fg);
+    font-family:"SF Mono",Menlo,"PingFang SC",monospace; font-size:11px; }
+  canvas { display:block; }
+  .zh { font-family:"PingFang SC","Hiragino Sans GB",sans-serif; }
+  .panel { position:fixed; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  .ph { display:flex; justify-content:space-between; padding:6px 9px; border-bottom:1px solid var(--line); color:var(--dim); letter-spacing:.12em; font-size:10px; }
+  .ph b { color:var(--fg); font-weight:500; }
+  #top { left:0; right:0; top:0; height:30px; display:flex; align-items:center; gap:22px; padding:0 14px; border-width:0 0 1px 0; }
+  #top .brand { color:var(--fg); letter-spacing:.18em; }
+  #top .brand .zh { margin-left:10px; letter-spacing:.3em; color:#cfd6e2; }
+  #top .k { color:var(--dim); } #top .v { color:var(--fg); margin-left:6px; }
+  #top .live { margin-left:auto; color:#d8f5e6; } #top .live i { display:inline-block; width:6px; height:6px; border-radius:50%; background:#bff5d9; margin-right:6px; box-shadow:0 0 8px #bff5d9; animation:bl 1.4s infinite; }
+  @keyframes bl { 50% { opacity:.25; } }
+  #agents { left:12px; top:44px; width:290px; max-height:calc(100% - 230px); overflow:hidden; }
+  .ag { padding:7px 9px; border-bottom:1px solid rgba(220,230,245,.06); cursor:pointer; }
+  .ag:hover { background:rgba(255,255,255,.03); }
+  .ag.focus { background:rgba(255,255,255,.08); }
+  .ag .t { display:flex; align-items:center; gap:7px; color:var(--fg); }
+  .ag .t .zh { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ag .d { width:5px; height:5px; flex:none; background:var(--dimmer); }
+  .ag.on .d { background:#fff; box-shadow:0 0 6px #fff; animation:bl 1s infinite; }
+  .ag .a { margin-top:4px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:12px; }
+  .ag .a .zh { color:#aab3c2; }
+  .ag:not(.on) { opacity:.5; }
+  #trace { right:12px; top:44px; width:330px; height:calc(100% - 84px); overflow:hidden; }
+  .tl { padding:3px 9px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; animation:in .4s; }
+  .tl .tm { color:var(--dimmer); margin-right:7px; }
+  .tl .w { color:#b9c2d0; margin-right:7px; }
+  .tl .v { color:#fff; margin-right:6px; }
+  .tl:first-child { background:rgba(255,255,255,.06); }
+  @keyframes in { from { opacity:0; transform:translateX(8px);} }
+  #legend { left:12px; bottom:40px; width:290px; padding:8px 10px; line-height:1.9; color:var(--dim); }
+  #legend .zh { color:#b9c2d0; }
+  #legend .sw { display:inline-block; width:18px; height:1px; background:#fff; vertical-align:middle; margin-right:8px; opacity:.6; }
+  #legend .dt { display:inline-block; width:4px; height:4px; background:#fff; margin:0 15px 1px 7px; }
+  #status { left:0; right:0; bottom:0; height:26px; display:flex; align-items:center; gap:20px; padding:0 14px; border-width:1px 0 0 0; color:var(--dim); }
+  #status .v { color:var(--fg); }
+  #chat { position:fixed; right:12px; top:44px; bottom:40px; width:400px; display:none; flex-direction:column; background:rgba(4,6,10,.82); border:1px solid rgba(220,230,245,.18); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); z-index:5; }
+  #chat.open { display:flex; }
+  #chat .hd { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid rgba(220,230,245,.12); }
+  #chat .hd .t { flex:1; font-size:14px; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #chat .hd a, #chat .hd button { font-size:11px; color:#cfd6e2; background:none; border:1px solid rgba(255,255,255,.25); padding:3px 8px; cursor:pointer; text-decoration:none; font-family:inherit; }
+  #chat .hd a:hover, #chat .hd button:hover { border-color:#fff; color:#fff; }
+  #chat .bd { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:88%; padding:8px 11px; font-size:13px; line-height:1.65; white-space:normal; word-break:break-word; }
+  .msg.user { align-self:flex-end; background:rgba(255,255,255,.12); color:#fff; }
+  .msg.ai { align-self:flex-start; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.08); color:#dde4ef; }
+  .msg .st { display:block; margin-top:4px; font-size:10px; color:#8a93a3; }
+  .msg b { color:#fff; }
+  #chat .ft { border-top:1px solid rgba(220,230,245,.12); padding:10px; display:flex; gap:8px; }
+  #chat textarea { flex:1; resize:none; height:64px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.15); color:#fff; padding:8px; font-size:13px; font-family:"PingFang SC",sans-serif; outline:none; }
+  #chat textarea:focus { border-color:rgba(255,255,255,.45); }
+  #chat .send { width:64px; background:#e9eef6; color:#000; border:none; font-size:13px; cursor:pointer; font-family:"PingFang SC",sans-serif; }
+  #chat .send:disabled { opacity:.4; cursor:default; }
+  #chat .tip { padding:0 12px 8px; font-size:10px; color:#6d7585; }
+  .sess { pointer-events:auto; cursor:pointer; }
+  #chat .ws { padding:8px 12px; border-bottom:1px solid rgba(220,230,245,.12); font-size:12px; color:#cfd6e2; line-height:1.7; }
+  #chat .ws:empty { display:none; }
+  #chat .ws .h { color:#ffb38a; }
+  #chat .ws .it { display:block; color:#aab3c2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #chat .ws .it b { color:#ff9f6e; font-weight:500; margin-right:6px; }
+  #hubp { position:fixed; right:12px; top:44px; bottom:40px; width:380px; display:none; flex-direction:column; background:rgba(4,6,10,.84); border:1px solid rgba(220,230,245,.18); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); z-index:5; }
+  #hubp.open { display:flex; }
+  #hubp .hd { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid rgba(220,230,245,.12); }
+  #hubp .hd .t { flex:1; font-size:15px; color:#fff; letter-spacing:.1em; }
+  #hubp .hd button { font-size:11px; color:#cfd6e2; background:none; border:1px solid rgba(255,255,255,.25); padding:3px 8px; cursor:pointer; font-family:inherit; }
+  #hubp .bd { flex:1; overflow-y:auto; padding:6px 0 12px; }
+  #hubp .sec { padding:10px 12px 4px; font-size:10px; letter-spacing:.15em; color:#8a93a3; }
+  #hubp .sec b { color:#fff; font-weight:500; margin-left:6px; }
+  #hubp .it { padding:5px 12px; font-size:12px; color:#cfd6e2; cursor:pointer; border-left:2px solid transparent; }
+  #hubp .it:hover { background:rgba(255,255,255,.05); border-left-color:#fff; }
+  #hubp .it small { display:block; color:#7a8291; font-size:10px; font-family:Menlo,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #hubp .it.w { color:#ffb38a; }
+  #hubp pre { margin:4px 12px 8px; padding:8px; white-space:pre-wrap; word-break:break-word; font-size:11px; line-height:1.6; color:#aab3c2; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); max-height:260px; overflow:auto; font-family:"PingFang SC",sans-serif; }
+  #hubp .empty { padding:4px 12px; color:#5d6473; font-size:11px; }
+  #banner { position:fixed; left:50%; bottom:64px; transform:translateX(-50%); text-align:center; pointer-events:none; opacity:0; transition:opacity .35s; }
+  #banner .who { font-size:12px; color:#9aa3b3; letter-spacing:.2em; }
+  #banner .what { margin-top:6px; font-size:22px; color:#fff; letter-spacing:.06em; text-shadow:0 0 18px rgba(180,210,255,.6), 0 0 4px #000; }
+  #banner .what b { font-weight:500; color:#cfe6ff; margin-right:12px; }
+  #banner.show { opacity:1; }
+  #steps { position:fixed; left:0; bottom:30px; width:400px; padding:14px 18px 10px 14px; pointer-events:none; font-size:12px; color:#cfd6e2; background:linear-gradient(90deg, rgba(0,0,0,.78), rgba(0,0,0,.55) 70%, rgba(0,0,0,0)); }
+  #steps:empty { display:none; }
+  #steps .hd { display:flex; align-items:baseline; gap:8px; margin-bottom:6px; }
+  #steps .hd .nm { color:#fff; font-size:13px; max-width:230px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #steps .hd .n { color:#8a93a3; font-size:11px; }
+  #steps canvas { display:block; margin:0 0 6px; opacity:.9; }
+  #steps .st { display:flex; gap:7px; align-items:center; padding:2px 0; white-space:nowrap; overflow:hidden; transition:opacity .4s; }
+  #steps .st .ic { width:12px; flex:none; text-align:center; color:#7f8796; }
+  #steps .st.run .ic { color:#fff; animation:spin 1s linear infinite; }
+  #steps .st .v { color:#fff; flex:none; }
+  #steps .st .x { color:#9aa3b2; overflow:hidden; text-overflow:ellipsis; }
+  #steps .st .d { margin-left:auto; color:#6d7585; flex:none; font-size:10px; }
+  #steps .st.sub { padding-left:14px; }
+  #steps .st.sub .v::before { content:'↳ '; color:#6d7585; }
+  #steps .st.err .ic { color:#ff8a8a; }
+  #steps .st.think .v { color:#aab3c2; }
+  #steps .st.waste .v { color:#ffb38a; }
+  #steps .st.waste .ic { color:#ff9f6e; }
+  #steps .wk { flex:none; color:#ff9f6e; border:1px solid rgba(255,160,110,.5); padding:0 4px; font-size:10px; }
+  #steps .hd .wn { color:#ff9f6e; font-size:11px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .lbl { position:fixed; left:0; top:0; pointer-events:none; white-space:nowrap; will-change:transform; }
+  .hub { pointer-events:auto; cursor:pointer; padding:4px 6px; color:#fff; font-size:14px; letter-spacing:.1em; text-shadow:0 0 8px #000,0 0 16px #000; }
+  .hub .zh { letter-spacing:.25em; }
+  .hub small { display:none; }
+  .hub:hover, .hub.on { color:#fff; background:rgba(255,255,255,.12); outline:1px solid rgba(255,255,255,.4); }
+  .fold { font-size:11px; color:rgba(225,232,245,.8); text-shadow:0 0 6px #000; }
+  .fold::before { content:'— '; color:rgba(255,255,255,.35); }
+  .hub::before { content:''; display:inline-block; width:5px; height:5px; border:1px solid rgba(255,255,255,.7); margin-right:6px; vertical-align:middle; }
+  .sess { font-size:11px; color:#fff; padding:2px 6px; border:1px solid rgba(255,255,255,.4); background:rgba(0,0,0,.6); }
+  .sess small { color:var(--dim); margin-left:6px; }
+  .call { font-size:10px; color:#e9eef6; padding:3px 7px; border:1px solid rgba(255,255,255,.3); background:rgba(0,0,0,.65); }
+  .call .v { color:#fff; margin-right:6px; }
+  .call .zh { color:#cfd6e2; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="top" class="panel">
+  <span class="brand"><span class="zh" id="brand">Claude Code Starmap</span></span>
+  <span style="display:none"><span class="k">NODES</span><span class="v" id="t-nodes">0</span></span>
+  <span style="display:none"><span class="v" id="t-links">0</span></span>
+  <span style="display:none"><span class="v" id="t-mem">0</span></span>
+  <span><span class="k zh" id="l-calls"></span><span class="v" id="t-calls">0</span></span>
+  <span class="live"><i></i><span id="l-live">LIVE · LOCAL · READ-ONLY</span></span>
+</div>
+<div id="agents" class="panel"><div class="ph"><span><span class="zh" id="l-working"></span></span><b id="a-n">0</b></div><div id="al"></div></div>
+<div id="tr" style="display:none"></div><b id="tr-n" style="display:none"></b>
+<div id="status" class="panel">
+  <span style="display:none" id="s-cam"></span>
+  <span>FPS <span class="v" id="s-fps">--</span></span>
+  <span style="display:none" id="s-ag"></span>
+  <span class="zh" id="l-hint"></span>
+  <span style="margin-left:auto">LOCAL <span class="v" id="s-clock">--:--:--</span></span>
+</div>
+<div id="labels"></div>
+<div id="chat" class="zh"><div class="hd"><span class="t"></span><a class="app" href="#"></a><button class="x"></button></div>
+  <div class="ws"></div>
+  <div class="bd"></div>
+  <div class="tip"></div>
+  <div class="ft"><textarea></textarea><button class="send"></button></div></div>
+<div id="hubp" class="zh"><div class="hd"><span class="t"></span><button class="x"></button></div><div class="bd"></div></div>
+<div id="steps" class="zh"></div>
+<div id="banner"><div class="who zh"></div><div class="what zh"></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+// ================= 基础 =================
+let DPR = Math.min(devicePixelRatio, 1.5);
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 1, 9000);
+camera.position.set(0, 600, 1800);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.06; controls.minDistance = 8; controls.maxDistance = 2600;
+controls.zoomToCursor = true; controls.screenSpacePanning = true; controls.panSpeed = 1.2;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth/2, innerHeight/2), 0.85, 0.45, 0.4);
+composer.addPass(bloom); composer.addPass(new OutputPass());
+const cosmos = new THREE.Group(); scene.add(cosmos);
+
+function gauss() { let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function rnd(seed) { let s = seed>>>0 || 1; return () => (s = (s*1664525 + 1013904223)>>>0) / 4294967296; }
+
+// ================= 文案（中 / 英） =================
+const META = await fetch('/meta').then(r => r.json());
+const LANG = new URLSearchParams(location.search).get('lang') || META.lang || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+const I18N = {
+  zh: { title:'Claude Code 工作星图', calls:'今天调用', live:'LIVE · 本机 · 只读', working:'正在干活',
+    hint:'左键拖 = 转　右键拖 = 平移　滚轮 = 飞进去　WASD / QE 移动（Shift 更快）　点星团 = 看它的记忆和经验　双击空白 = 回到自动',
+    memory:'记忆', other:'其他', sub:'子任务', you:'你说', replay:'回放 · ', spawn:'派出子任务：', searchIn:t => `  → 在「${t}」里翻找`,
+    steps:n => `已干 ${n} 步`, waste:(m, p) => `冗杂 ${m} 步（${p}%）`, wasteShort:p => `冗杂 ${p}%`, subs:n => ` · ${n} 个子任务`,
+    openApp:'在 App 里打开', close:'关闭', send:'发送', loading:'读取中…', placeholder:'跟这个对话说点什么…（回车发送，Shift+回车换行）',
+    notInApp:'这个对话不在 App 列表里，不能从这里发', readonly:'只读：这里看对话记录。要说话请点上面「在 App 里打开」。',
+    st:{ delivered:'已送达，它在处理', queued:'已送达，排在它手上的活后面', failed:'没送到，请点「在 App 里打开」自己发', waiting:'等待转发' },
+    wasteHead:(m, n) => `冗杂 ${m} / ${n} 步　这些地方在原地打转：`,
+    hubMem:'记忆', hubExp:'沉淀的经验', hubHist:'最近在这里干的活', none:'暂时没有', memLoading:'读取中…' },
+  en: { title:'Claude Code Starmap', calls:'calls today', live:'LIVE · LOCAL · READ-ONLY', working:'working',
+    hint:'drag = orbit   right-drag = pan   wheel = fly in   WASD / QE = move (Shift = fast)   click a cluster = its memory & lessons   double-click = auto camera',
+    memory:'memory', other:'other', sub:'subagent', you:'you', replay:'replay · ', spawn:'spawned subagent: ', searchIn:t => `  → searching in “${t}”`,
+    steps:n => `${n} steps`, waste:(m, p) => `${m} wasted (${p}%)`, wasteShort:p => `waste ${p}%`, subs:n => ` · ${n} subagent${n > 1 ? 's' : ''}`,
+    openApp:'Open in app', close:'Close', send:'Send', loading:'loading…', placeholder:'Say something to this session… (Enter to send)',
+    notInApp:'This session is not in the desktop app list', readonly:'Read-only transcript. Use “Open in app” to talk to it.',
+    st:{ delivered:'delivered', queued:'queued behind current work', failed:'not delivered', waiting:'waiting for relay' },
+    wasteHead:(m, n) => `${m} of ${n} steps went in circles:`,
+    hubMem:'memory', hubExp:'lessons & docs', hubHist:'recent work here', none:'nothing yet', memLoading:'loading…' },
+};
+const T = I18N[LANG];
+const U = LANG === 'zh' ? { s:' 秒', m:' 分' } : { s:'s', m:'m' };
+const VERB = {
+  zh: { read:'读文件', edit:'改文件', write:'写文件', bash:'跑命令', find:'找文件', search:'上网搜', fetch:'看网页', agent:'派子任务', skill:'加载技能', message:'发消息', toolsearch:'找工具', plan:'列计划', browser:'操作浏览器', mcp:'调外部工具', tool:'用工具', say:'回话' },
+  en: { read:'read', edit:'edit', write:'write', bash:'run', find:'find', search:'web search', fetch:'fetch', agent:'spawn', skill:'skill', message:'message', toolsearch:'tool lookup', plan:'plan', browser:'browser', mcp:'mcp tool', tool:'tool', say:'reply' },
+}[LANG];
+const WASTE = { zh: { reread:'重复读', rerun:'重复跑', research:'重复搜', wait:'干等', retry:'出错重试' }, en: { reread:'re-read', rerun:'re-run', research:'re-search', wait:'idle wait', retry:'retry' } }[LANG];
+function norm(ev) { if (ev && !ev.verb && ev.vk) ev.verb = ev.vk === 'user' ? (META.userName ? META.userName + (LANG === 'zh' ? '说' : '') : T.you) : (VERB[ev.vk] || ev.vk); return ev; }
+const TITLE = META.title || T.title;
+document.title = TITLE; $('brand').textContent = TITLE;
+$('l-calls').textContent = T.calls; $('l-live').textContent = T.live; $('l-working').textContent = T.working; $('l-hint').textContent = T.hint;
+
+// ================= 数据 =================
+const TOPICS = {};
+META.topics.forEach(x => { TOPICS[x.id] = [x.id === 'memory' ? T.memory : x.id === 'other' ? T.other : x.name, String(x.name).toUpperCase()]; });
+const [memList, docList] = await Promise.all([fetch('/memories').then(r=>r.json()), fetch('/docs').then(r=>r.json())]);
+
+const nodes = [];
+function addNode(p, size, b) { nodes.push({ p, size, b }); return nodes.length - 1; }
+const CORE = addNode(new THREE.Vector3(), 9, 1);
+const hubs = {};
+const hubIds = Object.keys(TOPICS).filter(t => t !== 'memory');
+const R = rnd(7);
+hubIds.forEach((t, i) => {
+  const a = i / hubIds.length * Math.PI * 2;
+  const r = 700 + R()*220;
+  const p = new THREE.Vector3(Math.cos(a)*r, (R()-0.5)*320, Math.sin(a)*r);
+  hubs[t] = { id:t, idx: addNode(p, 7, 1), p };
+});
+hubs.memory = { id:'memory', idx: CORE, p: nodes[CORE].p };
+
+// 记忆：螺旋盘在核心周围，向自己的项目略偏
+const memIdx = {};
+memList.forEach((m, i) => {
+  const t = i / memList.length, r = 80 + Math.sqrt(t)*420, a = i * 2.39996;
+  const p = new THREE.Vector3(Math.cos(a)*r, gauss()*45, Math.sin(a)*r);
+  if (m.topic && hubs[m.topic] && m.topic !== 'memory') p.lerp(hubs[m.topic].p, 0.25);
+  memIdx[m.id] = addNode(p, 2.2, 0.7);
+});
+
+// 文件夹和文件（真实工作区结构）
+const edgesStatic = [];
+const folderIdx = {}; const docIdx = {};
+function fib(k, n, r) { const y = 1 - 2*(k+0.5)/n, rr = Math.sqrt(Math.max(0, 1-y*y)), th = k*2.39996; return new THREE.Vector3(Math.cos(th)*rr*r, y*r*0.8, Math.sin(th)*rr*r); }
+const childCount = {}; const childSeen = {};
+function folderNode(dir, topic) {
+  const fk = topic + '|' + dir;
+  if (folderIdx[fk] !== undefined) return folderIdx[fk];
+  const hub = hubs[topic] || hubs.other;
+  const parts = dir.split('/');
+  let base = hub.p, parent = null, key = 'hub:' + hub.id;
+  if (parts.length > 2) { parent = folderNode(parts.slice(0, -1).join('/'), topic); base = nodes[parent].p; key = 'f:' + parent; }
+  const k = childSeen[key] = (childSeen[key] || 0) + 1;
+  const n = Math.max(6, childCount[parts.length > 2 ? 'dir:' + parts.slice(0, -1).join('/') : key] || 12);
+  const p = base.clone().add(fib(k - 1, n, parts.length > 2 ? 75 : 210));
+  const idx = addNode(p, 1.8, 0.75);
+  folderIdx[fk] = idx;
+  edgesStatic.push([parent ?? hub.idx, idx, 0.22]);
+  return idx;
+}
+{ const seenDir = new Set(); docList.forEach(d => { const parts = d.p.split('/').slice(0, -1); for (let i = 2; i <= parts.length; i++) { const dir = parts.slice(0, i).join('/'); if (seenDir.has(dir)) continue; seenDir.add(dir);
+    const key = i > 2 ? 'dir:' + parts.slice(0, i-1).join('/') : 'hub:' + ((hubs[d.t] || hubs.other).id); childCount[key] = (childCount[key] || 0) + 1; } }); 
+  window.__dirCount = childCount; }
+hubIds.forEach(t => edgesStatic.push([CORE, hubs[t].idx, 0.5]));
+const folderKids = {}, docFolder = {}, topicNodes = {};
+const perDir = {}; docList.forEach(d => { const dir = (d.t || 'other') + '|' + (d.p.split('/').slice(0, -1).join('/') || '.'); (perDir[dir] = perDir[dir] || []).push(d); });
+Object.entries(perDir).forEach(([key, list]) => {
+  list = list.slice(0, 60);
+  const dir = key.split('|')[1];
+  const f = folderNode(dir, list[0].t || 'other');
+  const r = 18 + Math.sqrt(list.length) * 7;
+  let prev = null;
+  list.forEach((d, k) => {
+    const i = addNode(nodes[f].p.clone().add(fib(k, list.length, r)), 1.0, 0.6);
+    docIdx[d.p] = i; docFolder[i] = f; (folderKids[f] = folderKids[f] || []).push(i);
+    (topicNodes[d.t || 'other'] = topicNodes[d.t || 'other'] || []).push(i);
+    edgesStatic.push([f, i, 0.12]);
+    if (prev !== null) edgesStatic.push([prev, i, 0.06]);
+    prev = i;
+  });
+});
+memList.forEach(m => (topicNodes.memory = topicNodes.memory || []).push(memIdx[m.id]));
+memList.forEach(m => {
+  const i = memIdx[m.id];
+  if (i % 4 === 0) edgesStatic.push([CORE, i, 0.05]);
+  if (m.topic && hubs[m.topic] && m.topic !== 'memory') edgesStatic.push([hubs[m.topic].idx, i, 0.1]);
+  (m.links || []).forEach(l => { if (memIdx[l] !== undefined) edgesStatic.push([i, memIdx[l], 0.2]); });
+});
+const docArr = Object.values(docIdx);
+if (docArr.length) {
+  // 不再随机乱连
+}
+
+{ const deg = new Float32Array(nodes.length); edgesStatic.forEach(([x,y]) => { deg[x]++; deg[y]++; });
+  nodes.forEach((n,i) => { if (i > CORE && !Object.values(hubs).some(h => h.idx === i)) n.size = Math.min(6, n.size + Math.sqrt(deg[i])*0.5); }); }
+// ================= 静态线网（一次上传，之后不再动） =================
+{
+  const pos = new Float32Array(edgesStatic.length*6), col = new Float32Array(edgesStatic.length*6);
+  edgesStatic.forEach(([a,b,w], k) => {
+    const A = nodes[a].p, B = nodes[b].p;
+    pos.set([A.x,A.y,A.z,B.x,B.y,B.z], k*6);
+    const q = w*0.3; col.set([q, q, q*1.05, q, q, q*1.05], k*6);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3)); g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  cosmos.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false })));
+}
+
+// ================= 节点光点 =================
+const MAXN = nodes.length + 4000;
+const nPos = new Float32Array(MAXN*3), nSize = new Float32Array(MAXN), nB = new Float32Array(MAXN), nFlash = new Float32Array(MAXN);
+nodes.forEach((n,i) => { nPos.set([n.p.x,n.p.y,n.p.z], i*3); nSize[i] = n.size; nB[i] = n.b; });
+const nGeo = new THREE.BufferGeometry();
+nGeo.setAttribute('position', new THREE.BufferAttribute(nPos,3).setUsage(THREE.DynamicDrawUsage));
+nGeo.setAttribute('aSize', new THREE.BufferAttribute(nSize,1).setUsage(THREE.DynamicDrawUsage));
+nGeo.setAttribute('aB', new THREE.BufferAttribute(nB,1).setUsage(THREE.DynamicDrawUsage));
+const flashAttr = new THREE.BufferAttribute(nFlash,1).setUsage(THREE.DynamicDrawUsage);
+nGeo.setAttribute('aFlash', flashAttr);
+nGeo.setDrawRange(0, nodes.length);
+const nMat = new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  uniforms:{ uScale:{ value: innerHeight*DPR*0.5 } },
+  vertexShader:`uniform float uScale; attribute float aSize; attribute float aB; attribute float aFlash; varying float vB; varying float vF;
+    void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv;
+      gl_PointSize = clamp(aSize*(1.0+aFlash*2.5)*uScale/-mv.z*2.6, 1.6, 30.0); vB = aB; vF = aFlash; }`,
+  fragmentShader:`varying float vB; varying float vF;
+    void main(){ vec2 uv = gl_PointCoord-0.5; float d = length(uv);
+      float a = smoothstep(0.5,0.32,d);
+      float cr = (smoothstep(0.04,0.0,abs(uv.x))+smoothstep(0.04,0.0,abs(uv.y)))*smoothstep(0.5,0.1,d)*vF;
+      float k = (a*vB*0.9 + cr) * (0.8 + vF*1.5);
+      gl_FragColor = vec4(vec3(0.92,0.95,1.0)*k, k); }`
+});
+const nPoints = new THREE.Points(nGeo, nMat); nPoints.frustumCulled = false; cosmos.add(nPoints);
+let nCount = nodes.length;
+function newNode(p, size=1.6, b=0.9) {
+  if (nCount >= MAXN) return CORE;
+  const i = nCount++; nodes[i] = { p, size, b };
+  nPos.set([p.x,p.y,p.z], i*3); nSize[i] = size; nB[i] = b;
+  nGeo.setDrawRange(0, nCount);
+  nGeo.attributes.aSize.needsUpdate = true;
+  return i;
+}
+
+// ================= 外环：记忆和文件卡片 =================
+const ATLAS_COLS = 8, ATLAS_ROWS = 48, CW = 256, CH = 42;
+const atlas = document.createElement('canvas'); atlas.width = CW*ATLAS_COLS; atlas.height = CH*ATLAS_ROWS;
+{
+  const g = atlas.getContext('2d');
+  const texts = memList.map(m => [m.desc || m.id, m.id, m.type]);
+  const docNames = docList.slice(0, 400).map(d => [d.p.split('/').pop(), d.p.split('/').slice(-2,-1)[0] || '', 'file']);
+  for (let c = 0; c < ATLAS_COLS*ATLAS_ROWS; c++) {
+    const x = (c % ATLAS_COLS)*CW, y = Math.floor(c / ATLAS_COLS)*CH;
+    const [t, sub, type] = c < texts.length ? texts[c] : (docNames[c - texts.length] || ['', '', '']);
+    g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x+2, y+2, CW-4, CH-4);
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.5; g.strokeRect(x+2.5, y+2.5, CW-5, CH-5);
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(x+2, y+2, 4, CH-4);
+    g.font = '15px "PingFang SC", sans-serif'; g.fillStyle = '#fff';
+    g.fillText(String(t).slice(0, 13), x+12, y+19);
+    g.font = '10px Menlo, monospace'; g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.fillText(`${String(type).toUpperCase()} · ${String(sub).slice(0, 24)}`, x+12, y+34);
+    for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(255,255,255,${0.2+Math.random()*0.4})`; g.fillRect(x+CW-50+k*8, y+10, 5, 4 + Math.random()*20); }
+  }
+}
+const atlasTex = new THREE.CanvasTexture(atlas); atlasTex.anisotropy = 8; atlasTex.colorSpace = THREE.SRGBColorSpace;
+const ring = new THREE.Group(); ring.rotation.set(-0.32, 0, 0.12); scene.add(ring);
+const ROWS = [ { r: 1010, n: 150 }, { r: 1060, n: 156 }, { r: 1110, n: 162 }, { r: 1160, n: 168 } ];
+const cardCount = ROWS.reduce((s, r) => s + r.n, 0);
+const cardMat = new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+  uniforms:{ uMap:{ value: atlasTex } },
+  vertexShader:`attribute float aCell; attribute float aBright; varying vec2 vUv; varying float vBr;
+    void main(){ float col = mod(aCell, ${ATLAS_COLS}.0); float row = floor(aCell / ${ATLAS_COLS}.0);
+      vUv = vec2((col + uv.x) / ${ATLAS_COLS}.0, 1.0 - (row + 1.0 - uv.y) / ${ATLAS_ROWS}.0);
+      vBr = aBright; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.0); }`,
+  fragmentShader:`uniform sampler2D uMap; varying vec2 vUv; varying float vBr;
+    void main(){ vec4 t = texture2D(uMap, vUv); float k = 0.30 + vBr*1.9; gl_FragColor = vec4(t.rgb*k, t.a*k); }`
+});
+const cards = new THREE.InstancedMesh(new THREE.PlaneGeometry(44, 7.2), cardMat, cardCount);
+const aCell = new Float32Array(cardCount), aBright = new Float32Array(cardCount);
+const memCard = {};
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1,1,1), up = new THREE.Vector3(0,1,0);
+  const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -Math.PI/2);
+  let k = 0;
+  ROWS.forEach((row, ri) => {
+    for (let i = 0; i < row.n; i++, k++) {
+      const a = i / row.n * Math.PI * 2 + ri*0.013;
+      q.setFromAxisAngle(up, -a + Math.PI/2).multiply(flat);
+      m.compose(new THREE.Vector3(Math.cos(a)*row.r, 0, Math.sin(a)*row.r), q, s); cards.setMatrixAt(k, m);
+      aCell[k] = k % (ATLAS_COLS*ATLAS_ROWS);
+      aBright[k] = Math.random() < 0.06 ? 0.35 : 0;
+      if (k < memList.length) memCard[memList[k].id] = k;
+    }
+  });
+}
+cards.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(aCell, 1));
+const brightAttr = new THREE.InstancedBufferAttribute(aBright, 1); brightAttr.setUsage(THREE.DynamicDrawUsage);
+cards.geometry.setAttribute('aBright', brightAttr);
+cards.frustumCulled = false; ring.add(cards);
+function circle(r, alpha, seg=256) { const pts=[]; for (let i=0;i<=seg;i++){ const a=i/seg*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r)); }
+  return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:alpha, blending:THREE.AdditiveBlending, depthWrite:false })); }
+ring.add(circle(975, 0.35)); ring.add(circle(1195, 0.25)); ring.add(circle(1235, 0.12));
+{ const pts=[]; for (let i=0;i<360;i++){ const a=i/360*Math.PI*2, l = i%10===0 ? 22 : 8; pts.push(new THREE.Vector3(Math.cos(a)*1195,0,Math.sin(a)*1195), new THREE.Vector3(Math.cos(a)*(1195+l),0,Math.sin(a)*(1195+l))); }
+  ring.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:0.3, blending:THREE.AdditiveBlending, depthWrite:false }))); }
+
+// ================= 星云：核心旋臂 + 各项目云团（全在 GPU 上转） =================
+{
+  const list = [];
+  // 核心旋臂星系（记忆所在）
+  const ARMS = 4, NCORE = 80000;
+  for (let i = 0; i < NCORE; i++) {
+    const rr = Math.pow(Math.random(), 1.3) * 1000;
+    const arm = (i % ARMS) / ARMS * Math.PI * 2;
+    const ang = arm + rr * 0.0062 + gauss() * (0.22 + 120 / (rr + 120) * 0.5);
+    const x = Math.cos(ang) * rr + gauss() * rr * 0.07, z = Math.sin(ang) * rr + gauss() * rr * 0.07;
+    const y = gauss() * (14 + 60 * Math.exp(-rr / 160));
+    const hot = Math.exp(-rr / 220);
+    const dust = Math.random() < 0.25; list.push([x, y, z, 0, 0, 0, 0.35 + hot * 0.65, 0.5 + hot * 0.42, 0.95 - hot * 0.2, (dust ? 4 + Math.random()*5 : 0.6 + Math.random() * 1.4) + hot * 0.6, 1]);
+  }
+  // 每个项目一团小星云
+  Object.values(hubs).forEach(h => {
+    if (h.id === 'memory') return;
+    for (let i = 0; i < 5500; i++) {
+      const rr = Math.abs(gauss()) * 120, a = Math.random() * Math.PI * 2;
+      const x = Math.cos(a) * rr + gauss() * 20, z = Math.sin(a) * rr + gauss() * 20, y = gauss() * 26 * Math.exp(-rr / 160);
+      const hot = Math.exp(-rr / 70);
+      const dust = Math.random() < 0.2; list.push([h.p.x + x, h.p.y + y, h.p.z + z, h.p.x, h.p.y, h.p.z, 0.4 + hot * 0.6, 0.55 + hot * 0.45, 1.0, (dust ? 4 + Math.random()*4 : 0.7 + Math.random() * 1.2) + hot * 1.8, 0]);
+    }
+  });
+  const n = list.length;
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), K = new Float32Array(n * 3), S = new Float32Array(n), SD = new Float32Array(n);
+  list.forEach((q, i) => { P.set([q[0], q[1], q[2]], i * 3); C.set([q[3], q[4], q[5]], i * 3); K.set([q[6], q[7], q[8]], i * 3); S[i] = q[9]; SD[i] = Math.random() * 100; });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aCenter', new THREE.BufferAttribute(C, 3));
+  g.setAttribute('aCol', new THREE.BufferAttribute(K, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(S, 1)); g.setAttribute('aSeed', new THREE.BufferAttribute(SD, 1));
+  window.__nebMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uScale: { value: innerHeight * DPR * 0.5 } },
+    vertexShader: `uniform float uTime; uniform float uScale; attribute vec3 aCenter; attribute vec3 aCol; attribute float aSize; attribute float aSeed;
+      varying vec3 vC; varying float vA;
+      void main(){ vec3 rel = position - aCenter; float r = length(rel.xz);
+        float ang = uTime * (18.0 / (r + 60.0));
+        float c = cos(ang), s = sin(ang);
+        vec3 p = aCenter + vec3(rel.x*c - rel.z*s, rel.y + sin(uTime*0.5 + aSeed)*2.0, rel.x*s + rel.z*c);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aSize * uScale / -mv.z * 3.0, 1.0, 34.0);
+        float tw = 0.7 + 0.3 * sin(uTime * 1.7 + aSeed * 5.0);
+        vC = aCol * tw; vA = aSize > 3.5 ? 0.09 : 0.6; if (length(aCenter) < 1.0) vA *= mix(0.22, 1.0, smoothstep(0.0, 420.0, r)); }`,
+    fragmentShader: `varying vec3 vC; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); a *= a;
+        gl_FragColor = vec4(vC * a * vA * 2.2, a * vA); }`
+  });
+  const pts = new THREE.Points(g, window.__nebMat); pts.frustumCulled = false; cosmos.add(pts);
+}
+
+// ================= 线上流动的光点（数据在流） =================
+{
+  const pick = edgesStatic.filter(e => e[2] >= 0.09);
+  const N = Math.min(6000, pick.length * 2);
+  const A = new Float32Array(N * 3), B = new Float32Array(N * 3), O = new Float32Array(N), SP = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const [a, b] = pick[(i * 2654435761 >>> 0) % pick.length];
+    const pa = nodes[a].p, pb = nodes[b].p;
+    A.set([pa.x, pa.y, pa.z], i * 3); B.set([pb.x, pb.y, pb.z], i * 3);
+    O[i] = Math.random(); SP[i] = 0.08 + Math.random() * 0.25;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(A, 3)); g.setAttribute('aB', new THREE.BufferAttribute(B, 3));
+  g.setAttribute('aOff', new THREE.BufferAttribute(O, 1)); g.setAttribute('aSp', new THREE.BufferAttribute(SP, 1));
+  window.__flowMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uScale: { value: innerHeight * DPR * 0.5 } },
+    vertexShader: `uniform float uTime; uniform float uScale; attribute vec3 aB; attribute float aOff; attribute float aSp; varying float vA;
+      void main(){ float f = fract(aOff + uTime * aSp); vec3 p = mix(position, aB, f);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(1.6 * uScale / -mv.z * 2.6, 1.2, 5.0); vA = sin(f * 3.14159); }`,
+    fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA;
+      gl_FragColor = vec4(vec3(0.85, 0.93, 1.0) * a, a); }`
+  });
+  const pts = new THREE.Points(g, window.__flowMat); pts.frustumCulled = false; cosmos.add(pts);
+}
+
+// 远处星尘
+{
+  const n = 9000, p = new Float32Array(n*3);
+  for (let i=0;i<n;i++){ const r = 1500 + Math.random()*3500, th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1); p.set([r*Math.sin(ph)*Math.cos(th), r*Math.cos(ph), r*Math.sin(ph)*Math.sin(th)], i*3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0x8890a0, size:1.2, sizeAttenuation:false, transparent:true, opacity:0.55 })));
+}
+
+$('t-nodes').textContent = nodes.length.toLocaleString();
+$('t-links').textContent = edgesStatic.length.toLocaleString();
+$('t-mem').textContent = memList.length;
+
+// ================= 实时调用线 =================
+const MAXL = 30000;
+const lPos = new Float32Array(MAXL*6), lCol = new Float32Array(MAXL*6);
+const lGeo = new THREE.BufferGeometry();
+lGeo.setAttribute('position', new THREE.BufferAttribute(lPos,3).setUsage(THREE.DynamicDrawUsage));
+lGeo.setAttribute('color', new THREE.BufferAttribute(lCol,3).setUsage(THREE.DynamicDrawUsage));
+const liveLines = new THREE.LineSegments(lGeo, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false }));
+liveLines.frustumCulled = false; cosmos.add(liveLines);
+const live = [];
+const MAXS = 1500, sPos = new Float32Array(MAXS*3);
+const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos,3).setUsage(THREE.DynamicDrawUsage));
+const sparkTex = (() => { const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'); const gr=g.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'#fff'); gr.addColorStop(.25,'rgba(255,255,255,.7)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+const sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ size:14, map:sparkTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false }));
+sparks.frustumCulled = false; cosmos.add(sparks);
+
+// ================= 步骤珠子 =================
+const MAXB = 3000, bPos = new Float32Array(MAXB*3), bB = new Float32Array(MAXB), bS = new Float32Array(MAXB), bW = new Float32Array(MAXB);
+const bGeo = new THREE.BufferGeometry();
+bGeo.setAttribute('position', new THREE.BufferAttribute(bPos,3).setUsage(THREE.DynamicDrawUsage));
+bGeo.setAttribute('aB', new THREE.BufferAttribute(bB,1).setUsage(THREE.DynamicDrawUsage));
+bGeo.setAttribute('aS', new THREE.BufferAttribute(bS,1).setUsage(THREE.DynamicDrawUsage));
+bGeo.setAttribute('aW', new THREE.BufferAttribute(bW,1).setUsage(THREE.DynamicDrawUsage));
+const bMat = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  uniforms:{ uScale:{ value: innerHeight*0.5 } },
+  vertexShader:`attribute float aB; attribute float aS; attribute float aW; varying float vB; varying float vW; uniform float uScale; void main(){ vB=aB; vW=aW; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=clamp(aS*uScale/-mv.z,1.5,40.); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`varying float vB; varying float vW; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.0,d); vec3 c = vW > 1.5 ? vec3(1.,.35,.35) : mix(vec3(1.), vec3(1.,.6,.3), vW); gl_FragColor=vec4(c*a*vB, a*vB); }` });
+const beads = new THREE.Points(bGeo, bMat); beads.frustumCulled = false; cosmos.add(beads);
+
+// ================= 对话（发光点 + 方框标签） =================
+const agents = new Map();
+const ringGeo = (() => { const pts=[]; for (let i=0;i<=64;i++){ const a=i/64*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a),Math.sin(a),0)); } return new THREE.BufferGeometry().setFromPoints(pts); })();
+const sessState = new Map();
+let homeN = 0;
+function agentFor(sid, agentId) {
+  const key = agentId && agentId !== 'main' ? sid + ':' + agentId : sid;
+  let a = agents.get(key);
+  if (a) return a;
+  const sv = sessState.get(sid);
+  const parent = key !== sid ? agentFor(sid, 'main') : null;
+  let title = sv ? sv.title : sid.slice(0, 8);
+  if (parent) { const sa = sv && sv.agents ? sv.agents.find(x => x.id === agentId) : null; title = sa ? sa.title : T.sub; }
+  let start;
+  if (parent) start = parent.pos.clone();
+  else { const k = homeN++; const ang = k * 2.39996 + 0.6, r = 430 + (k % 3) * 70; start = new THREE.Vector3(Math.cos(ang)*r, 230 + (k % 4) * 55, Math.sin(ang)*r); }
+  const idx = newNode(start.clone(), parent ? 3 : 6, 1);
+  const rg = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.7, blending:THREE.AdditiveBlending, depthWrite:false }));
+  rg.scale.setScalar(parent ? 6 : 14); cosmos.add(rg);
+  const lbl = document.createElement('div'); lbl.className = 'lbl sess'; $('labels').appendChild(lbl);
+  lbl.onclick = () => { focusKey = sid; userUntil = 0; openChat(sid); };
+  a = { key, sid, title, parent, idx, pos:start, home:start.clone(), goal:start.clone(), lastTs:0, ring:rg, lbl, seed:Math.random()*10, last:null, steps:[], beads:[], thinkUntil:0, subN:0 };
+  if (parent) { a.orbit = 70 + (parent.subN++ % 4) * 26; burst(parent.pos, false); }
+  setAgentLabel(a);
+  agents.set(key, a);
+  if (parent) live.push({ fromAgent: parent, toAgent: a, born: 0, keep:true });
+  return a;
+}
+function setAgentLabel(a) {
+  const t = a.title.length > 18 ? a.title.slice(0,18)+'…' : a.title;
+  a.lbl.innerHTML = `<span class="zh">${esc(t)}</span>${a.last ? `<small class="zh">${esc(a.last)}</small>` : ''}`;
+  if (a.parent) a.lbl.style.fontSize = '10px';
+  a.lw = undefined;
+}
+
+// ================= 事件 =================
+let calls = 0, replaying = false;
+const callouts = [];
+function onEvent(ev, animate) {
+  const a = agentFor(ev.sid, ev.agent);
+  a.lastTs = Math.max(a.lastTs, ev.ts || Date.now());
+  if (a.parent) a.parent.lastTs = Math.max(a.parent.lastTs, a.lastTs);
+  const root = a.parent || a;
+  if (ev.kind === 'think') { a.thinkUntil = performance.now()/1000 + 6; if (animate) addStep(root, a, { think:true, verb: LANG === 'zh' ? '在想' : 'thinking', target:'', ts:ev.ts }); return; }
+  if (ev.kind === 'result') { onResult(ev, a, animate); return; }
+  if (ev.kind === 'say' || ev.kind === 'user') { if (animate) addTrace(ev, a); if (animate && ev.kind === 'say') addStep(root, a, { say:true, verb: VERB.say, target:ev.target, ts:ev.ts, done:true }); return; }
+  calls++;
+  let to = null;
+  if (ev.isMemory && memIdx[ev.isMemory] !== undefined) to = memIdx[ev.isMemory];
+  else if (ev.path && docIdx[ev.path] !== undefined) to = docIdx[ev.path];
+  if (to === null) {
+    const base = ev.topic ? (hubs[ev.topic] || hubs.other).p : a.pos;
+    to = newNode(base.clone().add(new THREE.Vector3(gauss()*70, gauss()*45, gauss()*70)), 1.6, 0.9);
+    if (ev.path) docIdx[ev.path] = to;
+  }
+  const t0 = performance.now()/1000;
+  live.push({ fromAgent: a, toIdx: to, born: animate ? t0 : t0 - 30, waste: !!ev.wk });
+  const step = addStep(root, a, { id: ev.id, verb: ev.verb, target: ev.target || '', tool: ev.tool, ts: ev.ts, to, wk: ev.wk, wn: ev.n }, !animate);
+  pending.set(ev.id, { a, to, step });
+  a.beads.push({ born: animate ? t0 : t0 - 60, run: animate, id: ev.id, waste: !!ev.wk });
+  if (ev.wk && to !== CORE) { nSize[to] = Math.min(9, nSize[to] + 0.35); nGeo.attributes.aSize.needsUpdate = true; }
+  { const tp = ev.topic || 'other'; const h = topicHist[tp] = topicHist[tp] || []; h.push({ ts: ev.ts, who: a.parent ? a.parent.title + ' › ' + a.title : a.title, verb: ev.verb, target: ev.target || '', wk: ev.wk }); if (h.length > 60) h.shift(); }
+  if (a.beads.length > 28) a.beads.shift();
+  // 走过的路径：这一步连到上一步
+  if (a.prevTo !== undefined && a.prevTo !== to) {
+    const tl = { fromIdx: a.prevTo, toIdx: to, born: animate ? t0 + 0.4 : t0 - 30, trail: true };
+    live.push(tl); (a.trails = a.trails || []).push(tl);
+    if (a.trails.length > 30) { const old = a.trails.shift(); const k = live.indexOf(old); if (k >= 0) live.splice(k, 1); }
+  }
+  a.prevTo = to;
+  if (live.length > 1200) live.splice(0, 200);
+  if (!animate) return;
+  spotPing(root);
+  sweep(ev, a, to, t0);
+  nFlash[to] = 1; nFlash[a.idx] = 1; flashAttr.needsUpdate = true;
+  if (ev.isMemory && memCard[ev.isMemory] !== undefined) { aBright[memCard[ev.isMemory]] = 1.2; brightAttr.needsUpdate = true; }
+  if (ev.isMemory) memFlow(ev.isMemory, t0 + 1.0);
+  a.last = `${ev.verb} ${ev.target || ''}`.slice(0, 22); setAgentLabel(a);
+  addCallout(ev, to);
+  addTrace(ev, a);
+}
+const pending = new Map();
+const topicHist = {};
+// 读一条记忆时：光沿着它和相关记忆之间的链接往外流两跳
+const memLinks = {}; memList.forEach(m => { (m.links || []).forEach(l => { if (memIdx[l] === undefined) return; (memLinks[m.id] = memLinks[m.id] || new Set()).add(l); (memLinks[l] = memLinks[l] || new Set()).add(m.id); }); });
+function memFlow(id, t0) {
+  if (memIdx[id] === undefined) return;
+  const hop1 = [...(memLinks[id] || [])].slice(0, 10);
+  hop1.forEach((l, k) => {
+    live.push({ fromIdx: memIdx[id], toIdx: memIdx[l], born: t0 + k * 0.12, mem: true });
+    setTimeout(() => { nFlash[memIdx[l]] = Math.max(nFlash[memIdx[l]], 0.9); flashAttr.needsUpdate = true; if (memCard[l] !== undefined) { aBright[memCard[l]] = 0.9; brightAttr.needsUpdate = true; } }, (t0 - performance.now()/1000 + 1 + k * 0.12) * 1000);
+    [...(memLinks[l] || [])].filter(x => x !== id && !hop1.includes(x)).slice(0, 3).forEach((m2, j) => live.push({ fromIdx: memIdx[l], toIdx: memIdx[m2], born: t0 + 1.0 + k * 0.12 + j * 0.1, mem: true, dim: true }));
+  });
+}
+function onResult(ev, a, animate) {
+  const p = pending.get(ev.id); if (!p) return; pending.delete(ev.id);
+  if (p.step) { p.step.done = true; p.step.err = ev.err; p.step.dur = Math.max(0, ((ev.ts || Date.now()) - (p.step.ts || Date.now())) / 1000); }
+  const b = p.a.beads.find(x => x.id === ev.id); if (b) { b.run = false; b.err = ev.err; }
+  if (!animate) return;
+  // 结果顺着弧线流回对话：回来的字越多，光越粗
+  const t0 = performance.now()/1000;
+  live.push({ fromIdx: p.to, toAgent: p.a, born: t0, back: true, w: Math.min(1.6, 0.5 + Math.log10(1 + (ev.size || 0)) / 3), err: ev.err });
+  nFlash[p.a.idx] = Math.max(nFlash[p.a.idx], 0.8); flashAttr.needsUpdate = true;
+  renderSteps();
+}
+function addStep(root, a, st, quiet) {
+  st.sub = a.parent ? a.title : null; st.t = performance.now()/1000;
+  root.steps.push(st); root.stepN = (root.stepN || 0) + (st.think || st.say ? 0 : 1); if (st.wk) root.wasteN = (root.wasteN || 0) + 1;
+  if (root.steps.length > 40) root.steps.shift();
+  (root.rate = root.rate || []).push(st.ts || Date.now());
+  if (!quiet) renderSteps();
+  return st;
+}
+// 聚光：一次只盯一个对话，至少盯 25 秒；它停下 12 秒以上，才换到别的正在干活的对话
+let spot = null, spotSince = 0, spotLast = 0;
+function spotPing(root) {
+  const now = performance.now()/1000;
+  if (focusKey) return;
+  if (!spot || spot === root) { if (spot !== root) { spot = root; spotSince = now; renderSteps(); } spotLast = now; return; }
+  if (now - spotLast > 12 || (now - spotSince > 25 && now - spotLast > 5)) { spot = root; spotSince = now; spotLast = now; renderSteps(); }
+}
+const stepsEl = $('steps');
+const rateCv = document.createElement('canvas'); rateCv.width = 360; rateCv.height = 22;
+function renderSteps() {
+  const s = focusKey ? agents.get(focusKey) : spot;
+  if (!s) { stepsEl.innerHTML = ''; return; }
+  const now = performance.now()/1000;
+  const list = s.steps.slice(-9);
+  const wn = s.wasteN || 0, pct = s.stepN ? Math.round(wn / s.stepN * 100) : 0;
+  stepsEl.innerHTML = `<div class="hd"><span class="nm">${esc(s.title)}</span><span class="n">${T.steps(s.stepN || 0)}</span>${wn ? `<span class="wn">· ${T.waste(wn, pct)}</span>` : ''}</div>` +
+    list.map(st => {
+      const run = !st.done && !st.think && !st.say && Date.now() - (st.ts || 0) < 600000;
+      const cls = 'st' + (st.sub ? ' sub' : '') + (run ? ' run' : '') + (st.err ? ' err' : '') + (st.think ? ' think' : '') + (st.wk ? ' waste' : '');
+      const ic = st.think ? '·' : st.say ? '›' : run ? '◌' : st.err ? '×' : st.wk ? '↻' : '✓';
+      const d = st.dur != null ? (st.dur < 1 ? '<1' + U.s : st.dur < 60 ? Math.round(st.dur) + U.s : Math.round(st.dur/60) + U.m) : run ? '<span class="live" data-t="' + st.t + '"></span>' : '';
+      const wk = st.wk ? `<span class="wk">${WASTE[st.wk] || st.wk}${st.wn > 1 ? ' ×' + st.wn : ''}</span>` : '';
+      return `<div class="${cls}"><span class="ic">${ic}</span><span class="v">${esc(st.sub ? st.sub.slice(0,8) + ' · ' + st.verb : st.verb)}</span>${wk}<span class="x">${esc(st.target || '')}</span><span class="d">${d}</span></div>`;
+    }).join('');
+  stepsEl.insertBefore(rateCv, stepsEl.children[1] || null);
+  const st = stepsEl.querySelectorAll('.st'); st.forEach((e, i) => e.style.opacity = 0.35 + 0.65 * (i + 1) / st.length);
+  drawRate(s);
+}
+function drawRate(s) {
+  // 最近 10 分钟每 20 秒干了几步，像心电图
+  const g = rateCv.getContext('2d'); g.clearRect(0, 0, 360, 22);
+  const nowMs = Date.now(), bins = new Array(30).fill(0);
+  for (const ts of (s.rate || [])) { const k = Math.floor((nowMs - ts) / 20000); if (k >= 0 && k < 30) bins[29 - k]++; }
+  const mx = Math.max(3, ...bins);
+  for (let i = 0; i < 30; i++) { const h = Math.round(bins[i] / mx * 20); g.fillStyle = i === 29 ? '#fff' : 'rgba(220,228,240,.45)'; g.fillRect(i * 12, 22 - Math.max(1, h), 9, Math.max(1, h)); }
+}
+setInterval(() => {
+  const now = performance.now()/1000;
+  stepsEl.querySelectorAll('.live').forEach(e => { const k = Math.round(now - +e.dataset.t); e.textContent = k + U.s; });
+  const s = focusKey ? agents.get(focusKey) : spot; if (s) drawRate(s);
+}, 1000);
+let bannerT = 0;
+function banner(who, verb, what) {
+  const b = $('banner'); b.querySelector('.who').textContent = who;
+  b.querySelector('.what').innerHTML = `<b>${esc(verb)}</b>${esc(what)}`;
+  b.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), 3200);
+}
+const bursts = [];
+function burst(pos, big) {
+  for (let k = 0; k < (big ? 3 : 1); k++) {
+    const m = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:1, blending:THREE.AdditiveBlending, depthWrite:false }));
+    cosmos.add(m); bursts.push({ m, pos, born: performance.now()/1000 + k*0.18, big });
+  }
+}
+let actionAgent = null, actionTo = null, actionUntil = 0;
+function pickN(arr, n) { const out = []; if (!arr || !arr.length) return out; for (let i = 0; i < n; i++) out.push(arr[(Math.random()*arr.length)|0]); return out; }
+function sweep(ev, a, to, t0) {
+  const tool = ev.tool || '';
+  const topic = ev.topic || 'other';
+  let fan = [], from = null, stag = 0.02;
+  if (/Grep|Glob|Search|search|find|list/i.test(tool) || ev.vk === 'find' || ev.vk === 'search') { fan = pickN(topicNodes[topic] || docArr, 36); stag = 0.018; }
+  else if (/Read|Edit|Write|Notebook/.test(tool)) { fan = pickN(folderKids[docFolder[to]], 10); from = to; stag = 0.04; }
+  else if (/Bash/.test(tool)) { fan = pickN(topicNodes[topic] || docArr, 14); stag = 0.03; }
+  else if (/Agent|Task/.test(tool)) { fan = pickN(docArr, 24); stag = 0.012; nFlash[a.idx] = 1.6; }
+  else fan = pickN(topicNodes[topic] || docArr, 8);
+  let what = ev.target || '';
+  if (ev.vk === 'find' || ev.vk === 'search') what = what + T.searchIn((TOPICS[topic]||TOPICS.other)[0]);
+  if (/Agent|Task/.test(tool)) { burst(a.pos, false); what = T.spawn + what; }
+
+  const who = a.parent ? `${a.parent.title} › ${T.sub} ${a.title}` : a.title;
+  if (focusKey ? agents.get(focusKey) === (a.parent || a) : spot === (a.parent || a)) banner((replaying ? T.replay : '') + who, ev.verb, what);
+  actionAgent = a; actionTo = to; actionUntil = performance.now()/1000 + 5;
+  // 不再从对话乱射：光先沿弧线飞到目标，再从目标荡开一圈扫描波
+  const isSearch = /Grep|Glob|Search|search|find|list/i.test(tool) || ev.vk === 'find' || ev.vk === 'search' || /Bash/.test(tool) || /Agent|Task/.test(tool);
+  const center = isSearch && hubs[topic] ? hubs[topic].p : nodes[to].p;
+  const pool = isSearch ? (topicNodes[topic] || []).slice(0, 500) : (folderKids[docFolder[to]] || []);
+  const ds = pool.map(i => nodes[i].p.distanceTo(center));
+  scans.push({ c: center, pool, ds, born: t0 + 1.0, speed: isSearch ? 220 : 90, maxD: Math.max(60, ...ds, 0) });
+  setTimeout(() => burst(center, isSearch), 1000);
+}
+const scans = [];
+function addCallout(ev, idx) {
+  const el = document.createElement('div'); el.className = 'lbl call';
+  el.innerHTML = `<span class="v zh">${esc(ev.verb)}</span><span class="zh">${esc(ev.target || '')}</span>`;
+  $('labels').appendChild(el);
+  callouts.push({ el, idx, until: performance.now()/1000 + 4.5 });
+  while (callouts.length > 2) callouts.shift().el.remove();
+}
+let traceN = 0;
+function addTrace(ev, a) {
+  const tm = new Date(ev.ts || Date.now()).toTimeString().slice(0, 8);
+  const d = document.createElement('div'); d.className = 'tl';
+  const who = a.parent ? a.parent.title.slice(0, 6) + '›' + a.title.slice(0, 8) : a.title.slice(0, 12);
+  d.innerHTML = `<span class="tm">${tm}</span><span class="w zh">${esc(who)}</span><span class="v zh">${esc(ev.verb)}</span><span class="zh">${esc(ev.target || '')}</span>`;
+  $('tr').prepend(d); traceN++; $('tr-n').textContent = traceN;
+  while ($('tr').children.length > 60) $('tr').lastChild.remove();
+}
+
+let focusKey = null;
+const agEls = new Map();
+function renderAgents() {
+  const now = Date.now();
+  const list = [...sessState.values()].sort((x, y) => (y.lastTs||0) - (x.lastTs||0)).filter(sv => now - (sv.lastTs||0) < 600000).slice(0, 6);
+  const al = $('al'); al.style.display = 'flex'; al.style.flexDirection = 'column';
+  const keep = new Set(); let on = 0;
+  list.forEach((sv, i) => {
+    keep.add(sv.sid);
+    const working = now - (sv.lastTs||0) < 90000; if (working) on++;
+    let d = agEls.get(sv.sid);
+    if (!d) {
+      d = document.createElement('div');
+      d.innerHTML = '<div class="t"><span class="d"></span><span class="zh nm"></span></div><div class="a"></div>';
+      d.addEventListener('click', () => { focusKey = sv.sid; userUntil = 0; openChat(sv.sid); renderAgents(); });
+      al.appendChild(d); agEls.set(sv.sid, d);
+    }
+    d.style.order = i;
+    d.className = 'ag' + (working ? ' on' : '') + (chatSid === sv.sid ? ' focus' : '');
+    const nm = d.querySelector('.nm'); if (nm.textContent !== sv.title) nm.textContent = sv.title;
+    const subs = (sv.agents||[]).filter(x => !x.done && now - x.lastTs < 120000).length;
+    const wp = sv.toolN >= 10 && sv.wasteN ? Math.round(sv.wasteN / sv.toolN * 100) : 0;
+    const txt = (sv.last && sv.last.verb ? sv.last.verb + ' ' + (sv.last.target || '') : '') + (subs ? T.subs(subs) : '') + (wp >= 5 ? ' · ' + T.wasteShort(wp) : '');
+    const a = d.querySelector('.a'); if (a.textContent !== txt) a.textContent = txt;
+  });
+  for (const [sid, d] of agEls) if (!keep.has(sid)) { d.remove(); agEls.delete(sid); }
+  $('a-n').textContent = on; $('s-ag').textContent = on; $('t-calls').textContent = calls;
+}
+setInterval(() => { $('s-clock').textContent = new Date().toTimeString().slice(0, 8); renderAgents(); }, 1000);
+
+const hubLbls = Object.keys(TOPICS).map(t => {
+  const el = document.createElement('div'); el.className = 'lbl hub';
+  el.innerHTML = `<span class="zh">${TOPICS[t][0]}</span><small>${TOPICS[t][1]}</small>`;
+  el.onclick = () => { focusHub = focusHub === t ? null : t; focusKey = null; userUntil = 0; hubLbls.forEach(h => h.el.classList.toggle('on', h.t === focusHub)); if (focusHub) openHub(t); else closeHub(); };
+  $('labels').appendChild(el); return { t, el };
+});
+// 每个项目里的一级文件夹名，飞进去才显示
+const ZH = META.folderNames || {};
+const foldLbls = [];
+Object.entries(folderIdx).forEach(([fk, idx]) => {
+  const [topic, dir] = fk.split('|');
+  const parts = dir.split('/'); if (parts.length < 2 || parts.length > 4) return;
+  const d = { t: topic };
+  const el = document.createElement('div'); el.className = 'lbl fold'; el.textContent = ZH[parts[parts.length - 1]] || parts[parts.length - 1]; el.style.display = 'none';
+  $('labels').appendChild(el); foldLbls.push({ el, idx, t: d.t || 'other', depth: parts.length });
+});
+
+// ================= 聊天框 =================
+let chatSid = null, chatTimer = 0, chatSig = '';
+const chatEl = $('chat'), chatBd = chatEl.querySelector('.bd'), chatTa = chatEl.querySelector('textarea'), chatBtn = chatEl.querySelector('.send');
+function fmt(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
+async function loadChat(force) {
+  if (!chatSid) return;
+  let d; try { d = await fetch('/chat?sid=' + chatSid).then(r => r.json()); } catch { return; }
+  if (d.sid !== chatSid) return;
+  chatEl.querySelector('.t').textContent = d.title || (sessState.get(chatSid)||{}).title || '';
+  const a = chatEl.querySelector('.app');
+  if (d.localId) { a.href = 'claude://claude.ai/epitaxy/' + d.localId; a.style.display = ''; } else a.style.display = 'none';
+  chatBtn.disabled = !d.localId; chatTa.disabled = !d.localId;
+  if (!d.localId) chatTa.placeholder = T.notInApp;
+  const w = d.waste; const wsEl = chatEl.querySelector('.ws');
+  wsEl.innerHTML = w && w.wasteN ? `<span class="h">${esc(T.wasteHead(w.wasteN, w.toolN))}</span>` + w.top.map(x => `<span class="it"><b>${esc(WASTE[x.wk] || x.wk)} ×${x.n}</b>${esc(x.target)}</span>`).join('') : '';
+  // 已经出现在记录里的转发，就不再单独显示
+  const pend = (d.sent || []).filter(x => !d.messages.some(m => m.role === 'user' && m.text.includes(x.text.slice(0, 40))));
+  const sig = JSON.stringify([d.messages.length, d.messages.slice(-1)[0], pend.map(x => x.id + x.status)]);
+  if (!force && sig === chatSig) return; chatSig = sig;
+  const nearBottom = chatBd.scrollHeight - chatBd.scrollTop - chatBd.clientHeight < 80;
+  chatBd.innerHTML = d.messages.map(m => `<div class="msg ${m.role}">${fmt(m.text)}</div>`).join('') +
+    pend.map(x => `<div class="msg user">${fmt(x.text)}<span class="st">${T.st[x.status] || T.st.waiting}</span></div>`).join('');
+  if (force || nearBottom) chatBd.scrollTop = chatBd.scrollHeight;
+}
+function openChat(sid) {
+  setTimeout(renderSteps, 0);
+  closeHub(true);
+  chatSid = sid; chatSig = ''; chatEl.classList.add('open'); chatBd.innerHTML = `<div class="msg ai">${T.loading}</div>`;
+  loadChat(true); clearInterval(chatTimer); chatTimer = setInterval(loadChat, 2500);
+  setTimeout(() => chatTa.focus(), 50);
+}
+chatEl.querySelector('.app').textContent = T.openApp; chatEl.querySelector('.x').textContent = T.close; chatBtn.textContent = T.send; chatTa.placeholder = T.placeholder;
+chatEl.querySelector('.tip').textContent = META.relay ? (META.relayTip || '') : T.readonly;
+if (!META.relay) chatEl.querySelector('.ft').style.display = 'none';
+// ================= 点星团：看它的记忆、沉淀的经验、最近的活 =================
+const hubEl = $('hubp'), hubBd = hubEl.querySelector('.bd');
+hubEl.querySelector('.x').textContent = T.close;
+hubEl.querySelector('.x').onclick = () => { focusHub = null; hubLbls.forEach(h => h.el.classList.remove('on')); closeHub(); };
+function closeHub(keepFocus) { hubEl.classList.remove('open'); }
+function flashNode(i) { if (i === undefined) return; nFlash[i] = 1.4; flashAttr.needsUpdate = true; burst(nodes[i].p, false); }
+function openHub(t) {
+  chatEl.classList.remove('open'); chatSid = null; clearInterval(chatTimer);
+  hubEl.querySelector('.t').textContent = (TOPICS[t] || TOPICS.other)[0];
+  const mems = memList.filter(m => t === 'memory' || m.topic === t).slice(0, 60);
+  const exp = docList.filter(d => (d.t || 'other') === t && d.x).slice(0, 40);
+  const hist = (topicHist[t] || []).slice(-30).reverse();
+  const sec = (name, n) => `<div class="sec">${esc(name)}<b>${n}</b></div>`;
+  hubBd.innerHTML =
+    sec(T.hubMem, mems.length) + (mems.length ? mems.map(m => `<div class="it" data-m="${esc(m.id)}">${esc(m.desc || m.id)}<small>${esc(m.id)}</small></div>`).join('') : `<div class="empty">${T.none}</div>`) +
+    sec(T.hubExp, exp.length) + (exp.length ? exp.map(d => `<div class="it" data-d="${esc(d.p)}">${esc(d.p.split('/').pop())}<small>${esc(d.p.split('/').slice(0, -1).join('/'))}</small></div>`).join('') : `<div class="empty">${T.none}</div>`) +
+    sec(T.hubHist, hist.length) + (hist.length ? hist.map(h => `<div class="it${h.wk ? ' w' : ''}">${esc(h.verb)} ${esc(h.target)}${h.wk ? ' · ' + esc(WASTE[h.wk]) : ''}<small>${new Date(h.ts || Date.now()).toTimeString().slice(0, 5)} · ${esc(h.who)}</small></div>`).join('') : `<div class="empty">${T.none}</div>`);
+  hubEl.classList.add('open');
+}
+hubBd.addEventListener('click', async e => {
+  const it = e.target.closest('.it'); if (!it) return;
+  if (it.dataset.m) {
+    const id = it.dataset.m; flashNode(memIdx[id]); memFlow(id, performance.now()/1000);
+    if (memCard[id] !== undefined) { aBright[memCard[id]] = 1.4; brightAttr.needsUpdate = true; }
+    const nx = it.nextElementSibling; if (nx && nx.tagName === 'PRE') { nx.remove(); return; }
+    const pre = document.createElement('pre'); pre.textContent = T.memLoading; it.after(pre);
+    try { const r = await fetch('/mem?id=' + encodeURIComponent(id)).then(r => r.json()); pre.textContent = (r.body || '').replace(/^---[\s\S]*?---\s*/, ''); } catch { pre.remove(); }
+  } else if (it.dataset.d) flashNode(docIdx[it.dataset.d]);
+});
+chatEl.querySelector('.x').onclick = () => { chatEl.classList.remove('open'); chatSid = null; clearInterval(chatTimer); focusKey = null; renderSteps(); };
+async function sendChat() {
+  const text = chatTa.value.trim(); if (!text || !chatSid || chatBtn.disabled) return;
+  chatBtn.disabled = true;
+  try { const r = await fetch('/send', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ sid: chatSid, text }) }); if (r.ok) chatTa.value = ''; } catch {}
+  chatBtn.disabled = false; loadChat(true);
+}
+chatBtn.onclick = sendChat;
+chatTa.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } });
+chatTa.addEventListener('keyup', e => e.stopPropagation());
+
+// ================= 数据流 =================
+function connect() {
+  const es = new EventSource('/events');
+  es.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.type === 'snapshot') {
+      const all = []; d.sessions.forEach(s => { norm(s.last); sessState.set(s.sid, s); (s.events||[]).forEach(ev => all.push(norm(ev))); });
+      all.sort((x, y) => (x.ts||0) - (y.ts||0));
+      const tools = all.filter(e => e.kind === 'tool');
+      const replay = new Set(tools.slice(-14)), rid = new Set([...replay].map(e => e.id));
+      const res = new Map(all.filter(e => e.kind === 'result' && rid.has(e.id)).map(e => [e.id, e]));
+      all.forEach(ev => { if (!replay.has(ev) && !(ev.kind === 'result' && rid.has(ev.id))) onEvent(ev, false); });
+      [...replay].forEach((ev, k) => {
+        setTimeout(() => { replaying = true; onEvent(ev, true); replaying = false; }, 1200 + k * 1500);
+        const r = res.get(ev.id); if (r) setTimeout(() => onEvent(r, true), 1200 + k * 1500 + 1100);
+      });
+      d.sessions.forEach(s => (s.events||[]).slice(-6).forEach(ev => addTrace(ev, agentFor(ev.sid, ev.agent))));
+      renderAgents();
+    } else if (d.type === 'session' || d.type === 'event') {
+      norm(d.session.last); if (d.ev) norm(d.ev);
+      const sv = { ...(sessState.get(d.session.sid)||{}), ...d.session }; sessState.set(sv.sid, sv);
+      if (d.type === 'event' && d.ev.verb) sv.last = d.ev;
+      const a = agents.get(sv.sid); if (a && a.title !== sv.title) { a.title = sv.title; setAgentLabel(a); }
+      if (d.type === 'event') onEvent(d.ev, true);
+      renderAgents();
+    }
+  };
+  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+}
+connect();
+
+// ================= 镜头 =================
+let userUntil = 0, camMode = 'AUTO', focusHub = null;
+controls.addEventListener('start', () => { userUntil = performance.now()/1000 + 3600; focusKey = null; focusHub = null; });
+renderer.domElement.addEventListener('dblclick', () => { userUntil = 0; focusKey = null; focusHub = null; hubLbls.forEach(h => h.el.classList.remove('on')); });
+const camGoal = new THREE.Vector3(), tgtGoal = new THREE.Vector3(), tmpV = new THREE.Vector3();
+const spotBox = new THREE.Box3(), spotC = new THREE.Vector3(); let spotAng = 0;
+function updateCamera(t, dt) {
+  const k = 1 - Math.pow(0.35, dt);
+  if (focusKey && agents.get(focusKey)) {
+    camMode = 'FOLLOW';
+    const p = tmpV.copy(agents.get(focusKey).pos).applyMatrix4(cosmos.matrixWorld);
+    tgtGoal.copy(p); camGoal.set(p.x + Math.cos(t*0.1)*260, p.y + 120, p.z + Math.sin(t*0.1)*260);
+  } else if (focusHub && hubs[focusHub]) {
+    camMode = 'HUB';
+    const p = tmpV.copy(hubs[focusHub].p).applyMatrix4(cosmos.matrixWorld);
+    const dir = new THREE.Vector3(p.x, 0, p.z).normalize();
+    tgtGoal.copy(p); camGoal.set(p.x + dir.x*420 + Math.cos(t*0.08)*120, p.y + 260, p.z + dir.z*420 + Math.sin(t*0.08)*120);
+  } else if (spot && performance.now()/1000 - spotLast < 40 && performance.now()/1000 >= userUntil) {
+    camMode = 'SPOT';
+    // 盯住这个对话：把它和它最近碰过的几处一起框进画面，镜头慢慢绕
+    const pa = tmpV.copy(spot.pos).applyMatrix4(cosmos.matrixWorld);
+    spotBox.set(pa, pa);
+    const recent = spot.steps.slice(-6);
+    for (const st of recent) if (st.to !== undefined) spotBox.expandByPoint(W.copy(nodes[st.to].p).applyMatrix4(cosmos.matrixWorld));
+    spotBox.getCenter(spotC); tgtGoal.copy(pa).lerp(spotC, 0.45);
+    const span = Math.min(1300, Math.max(320, spotBox.getSize(W).length() * 0.9));
+    const ang = spotAng + t * 0.05;
+    camGoal.set(tgtGoal.x + Math.cos(ang)*span, tgtGoal.y + span*0.45, tgtGoal.z + Math.sin(ang)*span);
+    camera.position.lerp(camGoal, (1 - Math.pow(0.6, dt)) * 0.5);
+    controls.target.lerp(tgtGoal, 1 - Math.pow(0.5, dt));
+    controls.update(); return;
+  } else if (performance.now()/1000 < userUntil) {
+    camMode = 'MANUAL'; controls.update(); return;
+  } else {
+    camMode = 'AUTO';
+    // 远景环绕 → 斜穿外环 → 贴近线网，慢慢循环
+    const a = t*0.04, r = 1500 + Math.sin(t*0.06)*450, h = 820 + Math.sin(t*0.037)*380;
+    camGoal.set(Math.cos(a)*r, h, Math.sin(a)*r);
+    tgtGoal.set(Math.sin(t*0.05)*140, Math.sin(t*0.031)*60, Math.cos(t*0.043)*140);
+  }
+  camera.position.lerp(camGoal, k*0.5);
+  controls.target.lerp(tgtGoal, k);
+  controls.update();
+}
+
+// ================= 每帧 =================
+const clock = new THREE.Clock();
+const V = new THREE.Vector3(), W = new THREE.Vector3();
+let labelTick = 0, frameN = 0;
+const CTRL = new THREE.Vector3();
+function bez(a, c, b, u, out) { const v = 1 - u; out.set(v*v*a.x + 2*v*u*c.x + u*u*b.x, v*v*a.y + 2*v*u*c.y + u*u*b.y, v*v*a.z + 2*v*u*c.z + u*u*b.z); return out; }
+const keys = new Set();
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; keys.add(e.key.toLowerCase()); if (e.shiftKey) keys.add('shift'); });
+addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (!e.shiftKey) keys.delete('shift'); });
+addEventListener('blur', () => keys.clear());
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, now = performance.now()/1000;
+  cosmos.rotation.y += dt*0.012;
+  window.__nebMat.uniforms.uTime.value = t; window.__flowMat.uniforms.uTime.value = t;
+  ring.rotation.y += dt*0.008;
+
+  const nowMs = Date.now();
+  for (const a of agents.values()) {
+    const working = nowMs - a.lastTs < 90000;
+    if (a.parent) { const ang = t*(a.lastTs && nowMs - a.lastTs < 20000 ? 0.5 : 0.15) + a.seed; a.goal.copy(a.parent.pos).add(V.set(Math.cos(ang)*a.orbit, Math.sin(t*0.7+a.seed)*22, Math.sin(ang)*a.orbit)); }
+    else a.goal.copy(a.home);
+    a.pos.lerp(a.goal, 1 - Math.pow(0.5, dt));
+    nPos[a.idx*3] = a.pos.x; nPos[a.idx*3+1] = a.pos.y; nPos[a.idx*3+2] = a.pos.z;
+    nB[a.idx] = working ? 1 : 0.35;
+    a.ring.position.copy(a.pos); a.ring.quaternion.copy(camera.quaternion);
+    a.ring.scale.setScalar((a.parent ? 6 : 14) * (1 + (working ? Math.sin(t*3 + a.seed)*0.15 : 0)));
+    a.ring.material.opacity = working ? 0.75 : 0.2;
+    a.lbl.style.opacity = working ? 1 : 0.4;
+  }
+  nGeo.attributes.position.needsUpdate = true; nGeo.attributes.aB.needsUpdate = true;
+  // 步骤珠子：每调用一次，对话身边多一颗；还在等结果的那颗一闪一闪；在想的时候身边转一圈小光点
+  let bp = 0;
+  for (const a of agents.values()) {
+    if (nowMs - a.lastTs > 600000 || bp > MAXB - 60) continue;
+    const R1 = a.parent ? 9 : 22, nb = a.beads.length;
+    for (let i = 0; i < nb; i++) {
+      const b = a.beads[i], age = now - b.born; if (age < 0) continue;
+      const k = nb - 1 - i;                       // 0 = 最新
+      const ang = -k * 0.42 + t * 0.35 + a.seed, rr = R1 + k * (a.parent ? 0.6 : 1.5);
+      bPos[bp*3] = a.pos.x + Math.cos(ang)*rr; bPos[bp*3+1] = a.pos.y + Math.sin(k*0.5 + a.seed)*3; bPos[bp*3+2] = a.pos.z + Math.sin(ang)*rr;
+      const pop = Math.min(1, age * 4);
+      bB[bp] = (b.run ? 0.6 + 0.6 * Math.abs(Math.sin(t * 6 + i)) : b.err || b.waste ? Math.max(0.6, 1 - k * 0.03) : Math.max(0.18, 1 - k * 0.06)) * pop;
+      bW[bp] = b.err ? 2 : b.waste ? 1 : 0;
+      bS[bp] = (a.parent ? 5 : 8) * (k === 0 ? 1.5 : 1) * (0.4 + 0.6 * pop);
+      bp++;
+    }
+    if (now < a.thinkUntil || (a.beads.length && a.beads[a.beads.length-1].run)) {
+      const busy = now < a.thinkUntil ? 1 : 0.5;
+      for (let q = 0; q < 10; q++) {
+        const ang = t * (3.2 + (q % 3) * 0.9) + q * 0.628 + a.seed, rr = (a.parent ? 5 : 11) + (q % 3) * 2.5;
+        bPos[bp*3] = a.pos.x + Math.cos(ang)*rr; bPos[bp*3+1] = a.pos.y + Math.sin(ang * 1.3) * rr * 0.4; bPos[bp*3+2] = a.pos.z + Math.sin(ang)*rr;
+        bB[bp] = 0.55 * busy; bS[bp] = a.parent ? 3 : 4.5; bW[bp] = 0; bp++;
+      }
+    }
+  }
+  bGeo.setDrawRange(0, bp); bGeo.attributes.position.needsUpdate = true; bGeo.attributes.aB.needsUpdate = true; bGeo.attributes.aS.needsUpdate = true; bGeo.attributes.aW.needsUpdate = true;
+
+  let fl = false;
+  for (let i = 0; i < nCount; i++) if (nFlash[i] > 0.002) { nFlash[i] *= Math.pow(0.25, dt); fl = true; }
+  if (fl) flashAttr.needsUpdate = true;
+  let bc = false;
+  for (let i = 0; i < cardCount; i++) if (aBright[i] > 0.36) { aBright[i] = Math.max(0.35, aBright[i] - dt*0.25); bc = true; }
+  if (bc) brightAttr.needsUpdate = true;
+
+  let w = 0, sp = 0;
+  for (let si = scans.length - 1; si >= 0; si--) {
+    const S = scans[si]; const age = now - S.born; if (age < 0) continue;
+    const R0 = age * S.speed;
+    for (let k = 0; k < S.pool.length; k++) { const d = S.ds[k]; if (d < R0 && d > R0 - S.speed*0.12) { const j = S.pool[k]; nFlash[j] = Math.max(nFlash[j], 0.9); } }
+    flashAttr.needsUpdate = true;
+    if (R0 > S.maxD + 20) scans.splice(si, 1);
+  }
+  for (let i = 0; i < live.length && w < MAXL - 24; i++) {
+    const L = live[i];
+    const age = now - L.born;
+    if (age < 0) continue;
+    if (L.fan && age > 4.5) { L.dead = true; continue; }
+    const A = L.fromAgent ? L.fromAgent.pos : nodes[L.fromIdx].p;
+    const B = L.toAgent ? L.toAgent.pos : nodes[L.toIdx].p;
+    if (L.back) { if (age > 1.6) { L.dead = true; continue; } }
+    if (L.mem && age > 6) { L.dead = true; continue; }
+    const flash = L.back ? (L.err ? 0.35 : 0.8) * (L.w || 1) : L.keep ? 0.35 : L.fan ? Math.exp(-age*0.7)*1.1 : L.trail ? Math.max(0.1, Math.exp(-age*0.3)) : Math.max(0.05, Math.exp(-age*0.45));
+    if (L.fan) { L.dead = true; continue; }
+    const grow = L.keep ? 1 : Math.min(1, age / 1.0);
+    const ease = 1 - Math.pow(1 - grow, 3);
+    const len = A.distanceTo(B);
+    CTRL.copy(A).add(B).multiplyScalar(0.5); CTRL.y += len * (L.trail ? 0.12 : 0.28);
+    const segs = L.back ? 16 : (L.keep || L.trail || age > 3) ? 6 : 22;
+    const fresh = !L.keep && !L.trail && age < 3;
+    if (L.back) CTRL.y -= len * 0.12;
+    for (let k = 0; k < segs; k++) {
+      const u0 = k / segs * ease, u1 = (k + 1) / segs * ease;
+      bez(A, CTRL, B, u0, V); bez(A, CTRL, B, u1, W);
+      // 刚发生的：越靠近光头越亮；旧的：一条很淡的细线
+      const h0 = fresh ? flash * (0.15 + 1.4 * Math.pow(u0 / Math.max(ease, 1e-3), 3)) : flash * 0.7;
+      const h1 = fresh ? flash * (0.15 + 1.4 * Math.pow(u1 / Math.max(ease, 1e-3), 3)) : flash * 0.7;
+      lPos[w*6] = V.x; lPos[w*6+1] = V.y; lPos[w*6+2] = V.z; lPos[w*6+3] = W.x; lPos[w*6+4] = W.y; lPos[w*6+5] = W.z;
+      const cg = L.waste ? 0.62 : 1, cb = L.waste ? 0.35 : L.mem ? 1.25 : 1.06, dm = L.dim ? 0.5 : 1;
+      lCol[w*6] = h0*dm; lCol[w*6+1] = h0*cg*dm; lCol[w*6+2] = h0*cb*dm; lCol[w*6+3] = h1*dm; lCol[w*6+4] = h1*cg*dm; lCol[w*6+5] = h1*cb*dm;
+      w++;
+    }
+    if (fresh && grow < 1 && sp < MAXS - 6) { for (let q = 0; q < 6; q++) { bez(A, CTRL, B, Math.max(0, ease - q*0.018), V); sPos[sp*3] = V.x; sPos[sp*3+1] = V.y; sPos[sp*3+2] = V.z; sp++; } }
+  }
+  if ((frameN = (frameN + 1) % 30) === 0) { for (let i = live.length - 1; i >= 0; i--) if (live[i].dead) live.splice(i, 1); }
+  lGeo.setDrawRange(0, w*2); lGeo.attributes.position.needsUpdate = true; lGeo.attributes.color.needsUpdate = true;
+  sGeo.setDrawRange(0, sp); sGeo.attributes.position.needsUpdate = true;
+
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i]; const age = now - b.born; if (age < 0) { b.m.visible = false; continue; }
+    b.m.visible = true; b.m.position.copy(b.pos); b.m.quaternion.copy(camera.quaternion);
+    b.m.scale.setScalar(6 + age * (b.big ? 160 : 70)); b.m.material.opacity = Math.max(0, 1 - age / 1.2);
+    if (age > 1.2) { cosmos.remove(b.m); b.m.material.dispose(); bursts.splice(i, 1); }
+  }
+  if (keys.size) {
+    const sp = (keys.has('shift') ? 1400 : 420) * dt;
+    const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+    const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+    const mv = new THREE.Vector3();
+    if (keys.has('w') || keys.has('arrowup')) mv.add(fwd);
+    if (keys.has('s') || keys.has('arrowdown')) mv.sub(fwd);
+    if (keys.has('d') || keys.has('arrowright')) mv.add(right);
+    if (keys.has('a') || keys.has('arrowleft')) mv.sub(right);
+    if (keys.has('e')) mv.y += 1; if (keys.has('q')) mv.y -= 1;
+    if (mv.lengthSq()) { mv.normalize().multiplyScalar(sp); camera.position.add(mv); controls.target.add(mv); userUntil = now + 3600; focusKey = null; focusHub = null; }
+  }
+  updateCamera(t, dt);
+  composer.render();
+  adapt(dt);
+
+  if ((labelTick ^= 1)) {
+    const w2 = innerWidth/2, h2 = innerHeight/2;
+    const place = (el, worldP, dx=0, dy=0) => { V.copy(worldP).applyMatrix4(cosmos.matrixWorld).project(camera);
+      if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { el.style.display = 'none'; return; }
+      el.style.display = ''; el.style.transform = `translate(${(V.x*w2+w2+dx)|0}px,${(-V.y*h2+h2+dy)|0}px)`; };
+    hubLbls.forEach(({ t: id, el }) => place(el, hubs[id].p, 8, -6));
+    let shown = 0;
+    for (const f of foldLbls) {
+      if (focusHub && f.t === focusHub && shown < 40) { place(f.el, nodes[f.idx].p, 6, -6); shown++; }
+      else f.el.style.display = 'none';
+    }
+    const order = [...agents.values()].sort((x, y) => ((y === spot) - (x === spot)) * 4 + ((nowMs - y.lastTs < 90000) - (nowMs - x.lastTs < 90000)) * 2 + (!!x.parent - !!y.parent));
+    const boxes = [];
+    for (const a of order) {
+      V.copy(a.pos).applyMatrix4(cosmos.matrixWorld).project(camera);
+      if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1 || (a.parent && a.parent !== spot && nowMs - a.lastTs > 30000)) { a.lbl.style.display = 'none'; continue; }
+      if (a.lw === undefined) { a.lbl.style.display = ''; a.lw = a.lbl.offsetWidth || 120; a.lh = a.lbl.offsetHeight || 18; }
+      let x = (V.x*w2 + w2 + (a.parent ? 10 : 20)) | 0, y = (-V.y*h2 + h2 - 9) | 0, ok = false;
+      for (let tries = 0; tries < 4 && !ok; tries++) {
+        ok = !boxes.some(b => x < b[2] && x + a.lw > b[0] && y < b[3] && y + a.lh > b[1]);
+        if (!ok) y += a.lh + 3;
+      }
+      if (!ok) { a.lbl.style.display = 'none'; continue; }
+      boxes.push([x, y, x + a.lw, y + a.lh]);
+      a.lbl.style.display = ''; a.lbl.style.transform = `translate(${x}px,${y}px)`;
+    }
+    for (let i = callouts.length-1; i >= 0; i--) {
+      const c = callouts[i]; const left = c.until - now;
+      if (left < 0) { c.el.remove(); callouts.splice(i, 1); continue; }
+      c.el.style.opacity = Math.min(1, left/0.6);
+      V.copy(nodes[c.idx].p).applyMatrix4(cosmos.matrixWorld).project(camera);
+      if (V.z > 1 || Math.abs(V.x) > 1.1 || Math.abs(V.y) > 1.1) { c.el.style.display = 'none'; continue; }
+      if (c.w === undefined) { c.el.style.display = ''; c.w = c.el.offsetWidth || 120; c.h = c.el.offsetHeight || 18; }
+      const cx = (V.x*w2 + w2 + 10) | 0, cy = (-V.y*h2 + h2 + 6) | 0;
+      if (boxes.some(b => cx < b[2] && cx + c.w > b[0] && cy < b[3] && cy + c.h > b[1])) { c.el.style.display = 'none'; continue; }
+      boxes.push([cx, cy, cx + c.w, cy + c.h]);
+      c.el.style.display = ''; c.el.style.transform = `translate(${cx}px,${cy}px)`;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================= 自适应画质 =================
+const LEVELS = [ {dpr:Math.min(devicePixelRatio,1.5), b:0.5}, {dpr:1, b:0.5}, {dpr:1, b:0.35}, {dpr:0.8, b:0.3}, {dpr:0.65, b:0.25} ];
+let level = 0, acc = 0, frames = 0, slow = 0, fast = 0, lastReport = 0;
+function applyLevel() { const L = LEVELS[level]; DPR = L.dpr; renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth*L.b, innerHeight*L.b); nMat.uniforms.uScale.value = innerHeight*DPR*0.5; window.__nebMat.uniforms.uScale.value = innerHeight*DPR*0.5; window.__flowMat.uniforms.uScale.value = innerHeight*DPR*0.5; bMat.uniforms.uScale.value = innerHeight*DPR*0.5; }
+function adapt(dt) {
+  if (document.hidden) return;
+  acc += dt; frames++; if (acc < 1) return;
+  const fps = frames/acc; acc = 0; frames = 0; $('s-fps').textContent = Math.round(fps); $('s-cam').textContent = camMode;
+  if (fps < 50) { slow++; fast = 0; } else if (fps > 58) { fast++; slow = 0; } else slow = fast = 0;
+  if (slow >= 2 && level < LEVELS.length-1) { level++; slow = 0; applyLevel(); }
+  if (fast >= 8 && level > 0) { level--; fast = 0; applyLevel(); }
+}
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); applyLevel(); });
+
+window.__dbg2 = { liveLines, sparks, nPoints, cosmos, live, agents };
+frame();
+</script>
+</body>
+</html>
